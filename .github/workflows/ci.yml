@@ -1,0 +1,80 @@
+# Усі чотири перевірки обов'язкові для мерджа, див. docs/delivery.md.
+# CI працює лише зі своєю тимчасовою базою: секретів стейджу чи продакшену тут немає.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  commits:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: python3 scripts/check_commits.py "origin/$BASE..HEAD"
+        env:
+          BASE: ${{ github.base_ref }}
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff format --check .
+      - run: uv run ruff check .
+      - run: uv run mypy
+      - run: uv run lint-imports
+
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: booking
+          POSTGRES_PASSWORD: booking
+        ports: ["55432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U booking"
+          --health-interval 2s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://booking:booking@localhost:55432/booking
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv sync --locked
+      - run: uv run python scripts/dev.py test
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Зібрати образ
+        run: docker build --tag booking:ci .
+      - name: Запустити образ із порожньою базою і звірити версію
+        run: |
+          docker network create ci
+          docker run --detach --name db --network ci \
+            -e POSTGRES_USER=booking -e POSTGRES_PASSWORD=booking postgres:17-alpine
+          timeout 60 sh -c 'until docker exec db pg_isready -U booking -h 127.0.0.1; do sleep 1; done'
+          docker run --detach --name app --network ci --publish 10000:10000 \
+            -e DATABASE_URL=postgresql://booking:booking@db:5432/booking \
+            -e GIT_SHA="$GITHUB_SHA" booking:ci
+          timeout 60 sh -c 'until curl --fail --silent localhost:10000/health; do sleep 1; done'
+          curl --fail --silent localhost:10000/version | grep "$GITHUB_SHA"
+      - name: Логи
+        if: failure()
+        run: docker logs app || true

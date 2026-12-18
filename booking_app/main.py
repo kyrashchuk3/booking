@@ -1,5 +1,6 @@
 """Збирає модулі в один застосунок і готує ресурси на старті."""
 
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -34,6 +35,11 @@ def create_app(url: str | None = None) -> FastAPI:
     def health() -> dict[str, str]:
         current_context().db.check()
         return {"status": "ok"}
+
+    @app.get("/version")
+    def version() -> dict[str, str]:
+        # Render сам передає SHA коміту, з якого зібрано образ.
+        return {"sha": os.getenv("RENDER_GIT_COMMIT") or os.getenv("GIT_SHA") or "local"}
 
     return app
 

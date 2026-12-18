@@ -8,6 +8,7 @@ from sqlalchemy import create_engine, make_url, text
 
 from booking_app.core.db import LOCAL_URL, driver_url
 from booking_app.main import create_app
+from booking_app.maintenance import build_indexes
 from booking_app.migrate import migrate
 from booking_app.seed import seed
 
@@ -23,6 +24,7 @@ def migrated_url() -> Iterator[str]:
     url = server.set(database=name).render_as_string(hide_password=False)
     try:
         migrate(url)
+        build_indexes(url)
         yield url
     finally:
         with admin.connect() as connection:
