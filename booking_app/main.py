@@ -1,0 +1,46 @@
+"""Збирає модулі в один застосунок і перекладає помилки у HTTP."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from booking_app.bookings.router import router as bookings_router
+from booking_app.core.db import Base, engine
+from booking_app.core.errors import (
+    ConflictError,
+    DomainError,
+    ForbiddenError,
+    InvalidInputError,
+    NotFoundError,
+)
+from booking_app.resources.router import router as resources_router
+
+STATUS_CODES: dict[type[DomainError], int] = {
+    NotFoundError: 404,
+    ForbiddenError: 403,
+    ConflictError: 409,
+    InvalidInputError: 422,
+}
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    Base.metadata.create_all(engine)
+    yield
+
+
+app = FastAPI(title="Booking", lifespan=lifespan)
+app.include_router(resources_router)
+app.include_router(bookings_router)
+
+
+@app.exception_handler(DomainError)
+async def handle_domain_error(_request: Request, error: DomainError) -> JSONResponse:
+    return JSONResponse({"detail": str(error)}, status_code=STATUS_CODES.get(type(error), 400))
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
