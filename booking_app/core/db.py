@@ -16,7 +16,9 @@ from booking_app.core.errors import StorageUnavailableError
 
 logger = logging.getLogger(__name__)
 
-LOCAL_URL = "postgresql://booking:booking@localhost:55432/booking"
+# 127.0.0.1, а не localhost: на Windows localhost спершу пробує IPv6 (::1),
+# а Docker слухає лише IPv4, тож кожне нове з'єднання чекало ~2 с.
+LOCAL_URL = "postgresql://booking:booking@127.0.0.1:55432/booking"
 ATTEMPTS = 3
 # Серіалізація та взаємне блокування: база вже відкотила транзакцію, повтор безпечний.
 RETRYABLE = {"40001", "40P01"}
@@ -40,8 +42,9 @@ class Database:
     def __init__(self, url: str) -> None:
         self.engine = create_engine(
             driver_url(url),
-            pool_size=5,
-            max_overflow=5,
+            # Без overflow: зайві з'єднання закривалися б і відкривалися на кожному запиті.
+            pool_size=10,
+            max_overflow=0,
             pool_timeout=5,
             pool_pre_ping=True,
             connect_args={

@@ -1,4 +1,6 @@
-from booking_app.core.context import Actor, current_actor
+from booking_core import Actor
+
+from booking_app.core.context import current_actor
 from booking_app.core.errors import ForbiddenError, UnauthorizedError
 from booking_app.users import repository
 from booking_app.users.models import Role, User

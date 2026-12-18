@@ -4,11 +4,15 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 import pytest
-
-from booking_app.bookings import rules
-from booking_app.bookings.models import Booking
-from booking_app.core.context import Actor
-from booking_app.core.errors import ConflictError, ForbiddenError, InvalidInputError
+from booking_core import (
+    Actor,
+    Booking,
+    BookingConflictError,
+    BookingForbiddenError,
+    BookingStatus,
+    InvalidBookingError,
+    rules,
+)
 
 pytestmark = pytest.mark.smoke
 
@@ -18,7 +22,16 @@ TICK = timedelta(microseconds=1)
 
 
 def booking(resource_id: str = "m", start: datetime = NOW, end: datetime = NOW + HOUR) -> Booking:
-    return Booking(resource_id=resource_id, user_id="member", starts_at=start, ends_at=end)
+    return Booking(
+        id="b1",
+        resource_id=resource_id,
+        user_id="member",
+        starts_at=start,
+        ends_at=end,
+        status=BookingStatus.ACTIVE,
+        created_at=NOW,
+        idempotency_key=None,
+    )
 
 
 @pytest.mark.parametrize(
@@ -42,7 +55,7 @@ def test_valid_period(start: datetime, end: datetime) -> None:
     ],
 )
 def test_invalid_period(start: datetime, end: datetime, message: str) -> None:
-    with pytest.raises(InvalidInputError, match=message):
+    with pytest.raises(InvalidBookingError, match=message):
         rules.check_period(start, end, now=NOW)
 
 
@@ -55,7 +68,7 @@ def test_owner_can_cancel() -> None:
 @pytest.mark.parametrize("stranger", ["a-before-member", "z-after-member"])
 def test_only_admin_can_cancel_foreign_booking(stranger: str) -> None:
     rules.check_can_cancel(booking(), Actor(id=stranger, is_admin=True))
-    with pytest.raises(ForbiddenError):
+    with pytest.raises(BookingForbiddenError):
         rules.check_can_cancel(booking(), Actor(id=stranger, is_admin=False))
 
 
@@ -73,5 +86,13 @@ def test_same_request_is_accepted() -> None:
     ],
 )
 def test_different_request_is_rejected(other: Callable[[], Booking]) -> None:
-    with pytest.raises(ConflictError):
+    with pytest.raises(BookingConflictError):
         rules.check_same_request(booking(), other())
+
+
+def test_schedule_period_limits() -> None:
+    rules.check_schedule_period(NOW, NOW + TICK)
+    rules.check_schedule_period(NOW, NOW + timedelta(days=31))
+    for end in (NOW, NOW - HOUR, NOW + timedelta(days=31) + TICK):
+        with pytest.raises(InvalidBookingError):
+            rules.check_schedule_period(NOW, end)

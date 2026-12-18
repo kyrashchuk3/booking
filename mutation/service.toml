@@ -1,9 +1,9 @@
-# Сервіс перевіряють інтеграційні тести з базою.
+# Сервіс перевіряють unit-тести з підставними залежностями: база не потрібна.
 [cosmic-ray]
-module-path = "booking_app/bookings/service.py"
+module-path = "packages/booking-core/src/booking_core/service.py"
 timeout = 120.0
 excluded-modules = []
-test-command = "python -m pytest -x -q tests/test_bookings.py"
+test-command = "python -m pytest -x -q tests/test_service.py"
 
 [cosmic-ray.distributor]
 name = "local"

@@ -11,9 +11,10 @@ flowchart TD
     bookings --> resources["resources: ресурси"]
     resources --> users["users: користувачі та ролі"]
     users --> core["core: контекст, база, логер"]
+    core --> library["booking-core: правила бронювання"]
 ```
 
-Модуль може використовувати будь-який нижчий шар, але не вищий.
+Модуль може використовувати будь-який нижчий шар, але не вищий. Бібліотека `booking-core` не знає про жоден модуль застосунку.
 
 ## Рівні всередині модуля
 
@@ -22,6 +23,8 @@ flowchart TD
 | `router` | HTTP, формат запиту й відповіді | SQL, репозиторії |
 | `service` | Бізнес-операції та доступи | HTTP, SQL, транзакції |
 | `repository` | SQL і транзакції | HTTP, права |
+
+У `bookings` рівень `service` винесено в бібліотеку `packages/booking-core`. `main.py` передає їй дві реалізації: `SqlBookingStore` (база) і `resources.service` (каталог ресурсів).
 
 Межі перевіряє import-linter на кожному коміті.
 

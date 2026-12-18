@@ -5,13 +5,18 @@ import re
 from time import perf_counter
 from uuid import uuid4
 
+from booking_core import (
+    BookingConflictError,
+    BookingForbiddenError,
+    BookingNotFoundError,
+    InvalidBookingError,
+)
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from booking_app.core.context import Context, use_context
 from booking_app.core.errors import (
-    AppError,
     ConflictError,
     ForbiddenError,
     InvalidInputError,
@@ -26,24 +31,27 @@ PROCESS_HEADER = "X-Process-Id"
 # Чужий ID потрапляє в логи, тому дозволяємо лише безпечні символи.
 VALID_PROCESS_ID = re.compile(r"[A-Za-z0-9_-]{8,64}")
 
-STATUS_CODES: dict[type[AppError], int] = {
+STATUS_CODES: dict[type[Exception], int] = {
     InvalidInputError: 422,
     UnauthorizedError: 401,
     ForbiddenError: 403,
     NotFoundError: 404,
     ConflictError: 409,
     StorageUnavailableError: 503,
+    InvalidBookingError: 422,
+    BookingForbiddenError: 403,
+    BookingNotFoundError: 404,
+    BookingConflictError: 409,
 }
 
 
 def error_response(error: Exception, process_id: str) -> JSONResponse:
     """Єдиний глобальний обробник помилок."""
-    if isinstance(error, AppError):
-        status = STATUS_CODES.get(type(error), 400)
+    status = STATUS_CODES.get(type(error), 500)
+    if type(error) in STATUS_CODES:
         detail = str(error)
         logger.warning("помилка %s: %s", type(error).__name__, detail)
     else:
-        status = 500
         detail = "Внутрішня помилка"  # подробиці лише в лозі
         logger.error("неочікувана помилка", exc_info=error)
     response = JSONResponse({"detail": detail, "process_id": process_id}, status_code=status)

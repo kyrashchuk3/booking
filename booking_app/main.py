@@ -4,13 +4,16 @@ import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from booking_core import BookingService
 from fastapi import FastAPI
 
+from booking_app.bookings.repository import SqlBookingStore
 from booking_app.bookings.router import router as bookings_router
 from booking_app.core.context import Context, current_context, use_context
 from booking_app.core.db import Database, database_url
 from booking_app.core.logs import setup_logging
 from booking_app.middleware import ProcessMiddleware
+from booking_app.resources import service as resources
 from booking_app.resources.router import router as resources_router
 
 
@@ -27,6 +30,8 @@ def create_app(url: str | None = None) -> FastAPI:
         db.close()
 
     app = FastAPI(title="Booking", lifespan=lifespan)
+    # Єдине місце, де бібліотека отримує реалізації своїх залежностей.
+    app.state.bookings = BookingService(store=SqlBookingStore(), catalog=resources)
     app.add_middleware(ProcessMiddleware)
     app.include_router(resources_router)
     app.include_router(bookings_router)
