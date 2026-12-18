@@ -3,9 +3,10 @@ from collections.abc import Sequence
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
+from booking_app.core.web import SessionDep
 from booking_app.resources import service
 from booking_app.resources.models import Resource
-from booking_app.users.dependencies import ActorDep, SessionDep
+from booking_app.users.dependencies import ActorDep
 
 router = APIRouter(prefix="/resources", tags=["resources"])
 

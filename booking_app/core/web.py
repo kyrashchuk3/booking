@@ -1,0 +1,10 @@
+"""Залежності FastAPI, спільні для всіх модулів."""
+
+from typing import Annotated
+
+from fastapi import Depends
+from sqlalchemy.orm import Session
+
+from booking_app.core.db import get_session
+
+SessionDep = Annotated[Session, Depends(get_session)]

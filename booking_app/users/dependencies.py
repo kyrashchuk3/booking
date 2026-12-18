@@ -1,12 +1,9 @@
 from typing import Annotated
 
 from fastapi import Depends, Header
-from sqlalchemy.orm import Session
 
-from booking_app.core.db import get_session
+from booking_app.core.web import SessionDep
 from booking_app.users import service
-
-SessionDep = Annotated[Session, Depends(get_session)]
 
 
 def current_actor(session: SessionDep, x_user_id: Annotated[str, Header()]) -> service.Actor:

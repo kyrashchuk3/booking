@@ -5,7 +5,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from booking_app.bookings import service
 from booking_app.bookings.models import Booking, BookingStatus
-from booking_app.users.dependencies import ActorDep, SessionDep
+from booking_app.core.web import SessionDep
+from booking_app.users.dependencies import ActorDep
 
 router = APIRouter(prefix="/bookings", tags=["bookings"])
 
