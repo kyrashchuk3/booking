@@ -5,8 +5,9 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
-from booking_app.core.db import Base, get_session, make_engine
+from booking_app.core.db import get_session, make_engine
 from booking_app.main import app
+from booking_app.schema import create_schema
 from booking_app.users.models import Role
 from booking_app.users.service import ensure_user
 
@@ -14,7 +15,7 @@ from booking_app.users.service import ensure_user
 @pytest.fixture
 def sessions(tmp_path: Path) -> Iterator[sessionmaker[Session]]:
     engine = make_engine(f"sqlite:///{tmp_path / 'test.db'}")
-    Base.metadata.create_all(engine)
+    create_schema(engine)
     factory = sessionmaker(engine, expire_on_commit=False)
     with factory() as session:
         ensure_user(session, "admin", "Адміністратор", Role.ADMIN)

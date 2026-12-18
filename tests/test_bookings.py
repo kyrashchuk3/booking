@@ -77,3 +77,10 @@ def test_deactivated_resource_keeps_bookings(client: TestClient) -> None:
     assert book(client, resource_id, 14, 15).status_code == 409
     listed = client.get("/bookings", params={"resource_id": resource_id}, headers=headers)
     assert len(listed.json()) == 1
+
+
+def test_schema_lists_every_table() -> None:
+    from booking_app.core.db import Base
+    from booking_app.schema import MODELS
+
+    assert {model.__tablename__ for model in MODELS} == set(Base.metadata.tables)

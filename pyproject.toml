@@ -42,6 +42,7 @@ name = "Залежності йдуть лише згори вниз"
 type = "layers"
 layers = [
   "booking_app.main | booking_app.seed",
+  "booking_app.schema",
   "booking_app.bookings",
   "booking_app.resources",
   "booking_app.users",

@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from booking_app.bookings.router import router as bookings_router
-from booking_app.core.db import Base, engine
+from booking_app.core.db import engine
 from booking_app.core.errors import (
     ConflictError,
     DomainError,
@@ -16,6 +16,7 @@ from booking_app.core.errors import (
     NotFoundError,
 )
 from booking_app.resources.router import router as resources_router
+from booking_app.schema import create_schema
 
 STATUS_CODES: dict[type[DomainError], int] = {
     NotFoundError: 404,
@@ -27,7 +28,7 @@ STATUS_CODES: dict[type[DomainError], int] = {
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    Base.metadata.create_all(engine)
+    create_schema(engine)
     yield
 
 
