@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from typing import Annotated
 
 from booking_core import Booking, BookingService, BookingStatus
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Request, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from booking_app.core.context import current_actor
@@ -60,17 +60,43 @@ def list_my_bookings(service: ServiceDep) -> list[MyBookingOut]:
     ]
 
 
-@router.post("", response_model=BookingOut, status_code=201)
+@router.get("/pending", response_model=list[BookingOut])
+def list_pending(service: ServiceDep) -> Sequence[Booking]:
+    """Заявки поза робочими годинами. Лише для викладача."""
+    return service.pending(current_actor())
+
+
+@router.post(
+    "",
+    response_model=BookingOut,
+    status_code=201,
+    responses={202: {"model": BookingOut, "description": "Заявка поза робочими годинами"}},
+)
 def create_booking(
     service: ServiceDep,
     data: BookingIn,
+    response: Response,
     idempotency_key: Annotated[str | None, Header(min_length=8, max_length=64)] = None,
 ) -> Booking:
-    return service.create(
+    """201 — бронювання активне; 202 — заявка чекає на рішення викладача."""
+    booking = service.create(
         current_actor(), data.resource_id, data.starts_at, data.ends_at, idempotency_key
     )
+    if booking.status is BookingStatus.PENDING:
+        response.status_code = 202
+    return booking
 
 
 @router.post("/{booking_id}/cancel", response_model=BookingOut)
 def cancel_booking(service: ServiceDep, booking_id: str) -> Booking:
     return service.cancel(current_actor(), booking_id)
+
+
+@router.post("/{booking_id}/approve", response_model=BookingOut)
+def approve_booking(service: ServiceDep, booking_id: str) -> Booking:
+    return service.approve(current_actor(), booking_id)
+
+
+@router.post("/{booking_id}/reject", response_model=BookingOut)
+def reject_booking(service: ServiceDep, booking_id: str) -> Booking:
+    return service.reject(current_actor(), booking_id)

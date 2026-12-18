@@ -6,7 +6,7 @@ from dataclasses import asdict, fields
 from datetime import datetime
 from typing import Any
 
-from booking_core import Booking, BookingStatus
+from booking_core import OCCUPYING, Booking, BookingStatus
 from sqlalchemy import Select, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
@@ -25,7 +25,7 @@ def schedule_query(resource_id: str, period_from: datetime, period_to: datetime)
         select(*COLUMNS)
         .where(
             BookingRow.resource_id == resource_id,
-            BookingRow.status == BookingStatus.ACTIVE,
+            BookingRow.status.in_(OCCUPYING),
             func.tstzrange(BookingRow.starts_at, BookingRow.ends_at).op("&&")(period),
         )
         .order_by(BookingRow.starts_at)
@@ -70,6 +70,19 @@ class SqlBookingStore:
         )
         current_context().db.run("bookings.cancel", lambda session: session.execute(query))
         logger.info("bookings.cancel: змінено")
+
+    def set_status(self, booking_id: str, status: BookingStatus) -> None:
+        query = update(BookingRow).where(BookingRow.id == booking_id).values(status=status)
+        current_context().db.run("bookings.set_status", lambda session: session.execute(query))
+        logger.info("bookings.set_status: %s", status)
+
+    def list_pending(self) -> Sequence[Booking]:
+        query = (
+            select(*COLUMNS)
+            .where(BookingRow.status == BookingStatus.PENDING)
+            .order_by(BookingRow.starts_at)
+        )
+        return self._many("bookings.list_pending", query)
 
     def list_active(
         self, resource_id: str, period_from: datetime, period_to: datetime

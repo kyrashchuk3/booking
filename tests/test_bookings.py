@@ -50,7 +50,8 @@ def test_key_cannot_be_reused_for_another_request(client: TestClient) -> None:
     resource_id = add_resource(client).json()["id"]
     assert book(client, resource_id, 10, 12, key="retry-001").status_code == 201
     assert book(client, resource_id, 14, 15, key="retry-001").status_code == 409
-    assert book(client, resource_id, 14, 15, user="guest", key="retry-001").status_code == 201
+    # 14:00 UTC — після робочих годин за Києвом, тому заявка на розгляд
+    assert book(client, resource_id, 14, 15, user="guest", key="retry-001").status_code == 202
 
 
 def test_retry_succeeds_after_resource_deactivated(client: TestClient) -> None:
@@ -119,3 +120,51 @@ def test_my_bookings_have_resource_names(client: TestClient) -> None:
     mine = client.get("/bookings/mine", headers=as_user("member")).json()
     assert {item["resource_name"] for item in mine} == {"A101", "A102"}
     assert client.get("/bookings/mine", headers=as_user("guest")).json() == []
+
+
+def test_weekend_and_working_hours(client: TestClient) -> None:
+    resource_id = add_resource(client).json()["id"]
+    active = book(client, resource_id, 10, 12)
+    assert (active.status_code, active.json()["status"]) == (201, "active")
+    pending = book(client, resource_id, 14, 15)  # 16:00+ за Києвом
+    assert (pending.status_code, pending.json()["status"]) == (202, "pending")
+    assert book(client, resource_id, 14, 15, user="guest").status_code == 409
+    saturday = book(client, resource_id, 24 * 2 + 10, 24 * 2 + 11)
+    assert saturday.status_code == 422
+    assert "вихідні" in saturday.json()["detail"]
+
+
+def test_teacher_approves_and_rejects(client: TestClient) -> None:
+    resource_id = add_resource(client).json()["id"]
+    first = book(client, resource_id, 14, 15).json()["id"]
+    second = book(client, resource_id, 15, 16, user="guest").json()["id"]
+    assert client.get("/bookings/pending", headers=as_user("member")).status_code == 403
+    assert client.post(f"/bookings/{first}/approve", headers=as_user("member")).status_code == 403
+    pending = client.get("/bookings/pending", headers=as_user("admin")).json()
+    assert [item["id"] for item in pending] == [first, second]
+    approved = client.post(f"/bookings/{first}/approve", headers=as_user("admin"))
+    assert approved.json()["status"] == "active"
+    rejected = client.post(f"/bookings/{second}/reject", headers=as_user("admin"))
+    assert rejected.json()["status"] == "rejected"
+    again = client.post(f"/bookings/{second}/approve", headers=as_user("admin"))
+    assert again.status_code == 409
+    assert book(client, resource_id, 15, 16).json()["status"] == "pending"
+
+
+def test_teacher_changes_working_hours(client: TestClient) -> None:
+    url = "/settings/working-hours"
+    assert client.get(url, headers=as_user("member")).json() == {
+        "days": [3, 4],
+        "opens": "10:00:00",
+        "closes": "16:00:00",
+        "zone": "Europe/Kyiv",
+    }
+    wide = {"days": [0, 1, 2, 3, 4], "opens": "08:00:00", "closes": "20:00:00"}
+    assert client.put(url, json=wide, headers=as_user("member")).status_code == 403
+    assert client.put(url, json=wide, headers=as_user("admin")).status_code == 200
+    resource_id = add_resource(client).json()["id"]
+    assert book(client, resource_id, 14, 15).json()["status"] == "active"  # тепер до 20:00
+    weekend = {"days": [5], "opens": "08:00:00", "closes": "20:00:00"}
+    assert client.put(url, json=weekend, headers=as_user("admin")).status_code == 422
+    backwards = {"days": [3], "opens": "16:00:00", "closes": "10:00:00"}
+    assert client.put(url, json=backwards, headers=as_user("admin")).status_code == 422

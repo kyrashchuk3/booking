@@ -7,8 +7,8 @@ from booking_core.errors import (
     BookingNotFoundError,
     InvalidBookingError,
 )
-from booking_core.model import Actor, Booking, BookingStatus
-from booking_core.ports import BookingStore, ResourceCatalog
+from booking_core.model import OCCUPYING, Actor, Booking, BookingStatus, WorkingHours
+from booking_core.ports import BookingStore, ResourceCatalog, WorkingHoursSource
 from booking_core.service import BookingService
 
 __all__ = [
@@ -22,5 +22,8 @@ __all__ = [
     "BookingStatus",
     "BookingStore",
     "InvalidBookingError",
+    "OCCUPYING",
     "ResourceCatalog",
+    "WorkingHours",
+    "WorkingHoursSource",
 ]

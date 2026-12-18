@@ -38,6 +38,8 @@ def url(migrated_url: str) -> str:
     engine = create_engine(migrated_url)
     with engine.begin() as connection:
         connection.execute(text("TRUNCATE bookings, resources, users"))
+        reset = "UPDATE working_hours SET days = '3,4', opens = '10:00', closes = '16:00'"
+        connection.execute(text(reset))
     engine.dispose()
     seed(migrated_url)
     return migrated_url

@@ -10,6 +10,7 @@ dependencies = [
   "fastapi>=0.115",
   "psycopg[binary]>=3.2",
   "sqlalchemy>=2.0",
+  "tzdata>=2024.1",
   "uvicorn>=0.30",
 ]
 
@@ -72,7 +73,7 @@ layers = [
   "booking_app.main | booking_app.seed | booking_app.maintenance",
   "booking_app.middleware",
   "booking_app.bookings",
-  "booking_app.resources",
+  "booking_app.resources | booking_app.settings",
   "booking_app.users",
   "booking_app.core",
 ]
@@ -82,6 +83,7 @@ name = "Сервіси не знають про HTTP"
 type = "forbidden"
 source_modules = [
   "booking_app.resources.service",
+  "booking_app.settings.service",
   "booking_app.users.service",
 ]
 forbidden_modules = ["fastapi", "starlette"]
@@ -102,6 +104,8 @@ source_modules = [
   "booking_app.bookings.router",
   "booking_app.resources.router",
   "booking_app.resources.service",
+  "booking_app.settings.router",
+  "booking_app.settings.service",
   "booking_app.users.dependencies",
   "booking_app.users.service",
 ]
@@ -114,11 +118,13 @@ type = "forbidden"
 source_modules = [
   "booking_app.bookings.router",
   "booking_app.resources.router",
+  "booking_app.settings.router",
   "booking_app.users.dependencies",
 ]
 forbidden_modules = [
   "booking_app.bookings.repository",
   "booking_app.resources.repository",
+  "booking_app.settings.repository",
   "booking_app.users.repository",
 ]
 allow_indirect_imports = true
