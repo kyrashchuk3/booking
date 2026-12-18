@@ -4,7 +4,13 @@ version = "0.1.0"
 description = "Бронювання спільних ресурсів без накладок у часі"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.115", "sqlalchemy>=2.0", "uvicorn>=0.30"]
+dependencies = [
+  "alembic>=1.14",
+  "fastapi>=0.115",
+  "psycopg[binary]>=3.2",
+  "sqlalchemy>=2.0",
+  "uvicorn>=0.30",
+]
 
 [dependency-groups]
 dev = ["httpx2", "import-linter>=2.1", "mypy>=1.13", "pytest>=8.3", "ruff>=0.8"]
@@ -29,10 +35,10 @@ files = ["booking_app", "tests", "scripts"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-markers = ["smoke: мінімальна перевірка, яка запускається на кожен коміт"]
+markers = ["smoke: перевірка без бази, яка запускається на кожен коміт"]
 addopts = "--strict-markers"
 
-# Межі модулів. Порушення блокує коміт, див. standards/checks.md
+# Межі модулів і рівнів. Порушення блокує коміт, див. standards/checks.md
 [tool.importlinter]
 root_package = "booking_app"
 include_external_packages = true
@@ -42,7 +48,7 @@ name = "Залежності йдуть лише згори вниз"
 type = "layers"
 layers = [
   "booking_app.main | booking_app.seed",
-  "booking_app.schema",
+  "booking_app.middleware",
   "booking_app.bookings",
   "booking_app.resources",
   "booking_app.users",
@@ -50,7 +56,7 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Бізнес-правила не знають про HTTP"
+name = "Сервіси не знають про HTTP"
 type = "forbidden"
 source_modules = [
   "booking_app.bookings.service",
@@ -60,8 +66,45 @@ source_modules = [
 forbidden_modules = ["fastapi", "starlette"]
 
 [[tool.importlinter.contracts]]
-name = "Бронювання не читає чужі таблиці напряму"
+name = "SQL і транзакції лише в репозиторіях"
+type = "forbidden"
+source_modules = [
+  "booking_app.main",
+  "booking_app.seed",
+  "booking_app.middleware",
+  "booking_app.bookings.router",
+  "booking_app.bookings.service",
+  "booking_app.resources.router",
+  "booking_app.resources.service",
+  "booking_app.users.dependencies",
+  "booking_app.users.service",
+]
+forbidden_modules = ["sqlalchemy"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Роути не звертаються до репозиторіїв"
+type = "forbidden"
+source_modules = [
+  "booking_app.bookings.router",
+  "booking_app.resources.router",
+  "booking_app.users.dependencies",
+]
+forbidden_modules = [
+  "booking_app.bookings.repository",
+  "booking_app.resources.repository",
+  "booking_app.users.repository",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Бронювання бачить інші модулі лише через сервіси"
 type = "forbidden"
 source_modules = ["booking_app.bookings"]
-forbidden_modules = ["booking_app.resources.models", "booking_app.users.models"]
+forbidden_modules = [
+  "booking_app.resources.models",
+  "booking_app.resources.repository",
+  "booking_app.users.models",
+  "booking_app.users.repository",
+]
 allow_indirect_imports = true

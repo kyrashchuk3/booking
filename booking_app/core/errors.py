@@ -1,21 +1,29 @@
-"""Помилки бізнес-правил. У HTTP-коди їх перетворює main.py."""
+"""Помилки застосунку. У HTTP-коди їх перетворює middleware.py."""
 
 
-class DomainError(Exception):
+class AppError(Exception):
     pass
 
 
-class NotFoundError(DomainError):
+class InvalidInputError(AppError):
     pass
 
 
-class ForbiddenError(DomainError):
+class UnauthorizedError(AppError):
     pass
 
 
-class ConflictError(DomainError):
+class ForbiddenError(AppError):
     pass
 
 
-class InvalidInputError(DomainError):
+class NotFoundError(AppError):
     pass
+
+
+class ConflictError(AppError):
+    pass
+
+
+class StorageUnavailableError(AppError):
+    """Джерело даних не відповіло. Запит можна безпечно повторити."""

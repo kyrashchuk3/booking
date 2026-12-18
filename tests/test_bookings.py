@@ -1,42 +1,21 @@
+"""Сценарії через HTTP. Однакові для статичних даних і для бази."""
+
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from httpx2 import Response
 
-DAY = (datetime.now(UTC) + timedelta(days=7)).replace(hour=0, minute=0, second=0, microsecond=0)
-
-
-def add_resource(client: TestClient, user: str = "admin", name: str = "Проєктор") -> Response:
-    return client.post("/resources", json={"name": name}, headers={"X-User-Id": user})
+from tests.helpers import add_resource, as_user, book, cancel
 
 
-def book(
-    client: TestClient, resource_id: str, start: int, end: int, user: str = "member"
-) -> Response:
-    body = {
-        "resource_id": resource_id,
-        "starts_at": (DAY + timedelta(hours=start)).isoformat(),
-        "ends_at": (DAY + timedelta(hours=end)).isoformat(),
-    }
-    return client.post("/bookings", json=body, headers={"X-User-Id": user})
-
-
-def cancel(client: TestClient, booking_id: str, user: str) -> Response:
-    return client.post(f"/bookings/{booking_id}/cancel", headers={"X-User-Id": user})
-
-
-@pytest.mark.smoke
 def test_create_conflict_cancel_rebook(client: TestClient) -> None:
     assert client.get("/health").status_code == 200
     resource_id = add_resource(client).json()["id"]
     first = book(client, resource_id, 10, 12)
     assert first.status_code == 201
-    assert book(client, resource_id, 11, 13, user="other").status_code == 409
+    assert book(client, resource_id, 11, 13, user="guest").status_code == 409
     assert cancel(client, first.json()["id"], "member").json()["status"] == "cancelled"
-    assert book(client, resource_id, 11, 13, user="other").status_code == 201
+    assert book(client, resource_id, 11, 13, user="guest").status_code == 201
 
 
 @pytest.mark.parametrize(
@@ -56,43 +35,65 @@ def test_simultaneous_requests_create_one_booking(client: TestClient) -> None:
     assert sorted(codes) == [201] + [409] * 7
 
 
+def test_simultaneous_retries_return_one_booking(client: TestClient) -> None:
+    resource_id = add_resource(client).json()["id"]
+    with ThreadPoolExecutor(8) as pool:
+        replies = list(
+            pool.map(lambda _: book(client, resource_id, 10, 12, key="retry-001"), range(8))
+        )
+    assert {reply.status_code for reply in replies} == {201}
+    assert len({reply.json()["id"] for reply in replies}) == 1
+
+
+def test_key_cannot_be_reused_for_another_request(client: TestClient) -> None:
+    resource_id = add_resource(client).json()["id"]
+    assert book(client, resource_id, 10, 12, key="retry-001").status_code == 201
+    assert book(client, resource_id, 14, 15, key="retry-001").status_code == 409
+    assert book(client, resource_id, 14, 15, user="guest", key="retry-001").status_code == 201
+
+
+def test_retry_succeeds_after_resource_deactivated(client: TestClient) -> None:
+    resource_id = add_resource(client).json()["id"]
+    first = book(client, resource_id, 10, 12, key="retry-001")
+    client.delete(f"/resources/{resource_id}", headers=as_user("admin"))
+    assert book(client, resource_id, 10, 12, key="retry-001").json() == first.json()
+
+
 def test_permissions(client: TestClient) -> None:
+    assert client.get("/resources").status_code == 401
+    assert client.get("/resources", headers=as_user("nobody")).status_code == 401
     assert add_resource(client, user="member").status_code == 403
     resource_id = add_resource(client).json()["id"]
     booking_id = book(client, resource_id, 10, 12).json()["id"]
-    assert cancel(client, booking_id, "other").status_code == 403
+    assert cancel(client, booking_id, "guest").status_code == 403
+    assert cancel(client, booking_id, "admin").status_code == 200
     assert cancel(client, booking_id, "admin").status_code == 200
 
 
-def test_invalid_period(client: TestClient) -> None:
+def test_invalid_input(client: TestClient) -> None:
     resource_id = add_resource(client).json()["id"]
     assert book(client, resource_id, 12, 10).status_code == 422
     assert book(client, resource_id, -24 * 30, 10).status_code == 422
+    assert book(client, "missing", 10, 12).status_code == 404
+    assert cancel(client, "missing", "member").status_code == 404
+    assert add_resource(client).status_code == 409
+    assert add_resource(client, name="").status_code == 422
 
 
 def test_deactivated_resource_keeps_bookings(client: TestClient) -> None:
     resource_id = add_resource(client).json()["id"]
     book(client, resource_id, 10, 12)
-    headers = {"X-User-Id": "admin"}
-    assert client.delete(f"/resources/{resource_id}", headers=headers).status_code == 204
+    url = f"/resources/{resource_id}"
+    assert client.delete(url, headers=as_user("admin")).status_code == 204
     assert book(client, resource_id, 14, 15).status_code == 409
-    listed = client.get("/bookings", params={"resource_id": resource_id}, headers=headers)
+    assert client.get("/resources", headers=as_user("member")).json() == []
+    listed = client.get("/bookings", params={"resource_id": resource_id}, headers=as_user("guest"))
     assert len(listed.json()) == 1
 
 
-def test_schema_lists_every_table() -> None:
-    from booking_app.core.db import Base
-    from booking_app.schema import MODELS
-
-    assert {model.__tablename__ for model in MODELS} == set(Base.metadata.tables)
-
-
-def test_importing_app_does_not_touch_database(tmp_path: Path) -> None:
-    import os
-    import subprocess
-    import sys
-
-    # З невідомою базою підключення падає. Імпорт має пройти, бо база ще не потрібна.
-    env = os.environ | {"DATABASE_URL": "nosuchdb://nowhere"}
-    code = "import booking_app.main, booking_app.seed"
-    subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=env, check=True)
+def test_my_bookings_have_resource_names(client: TestClient) -> None:
+    for name in ("A101", "A102"):
+        book(client, add_resource(client, name=name).json()["id"], 10, 12)
+    mine = client.get("/bookings/mine", headers=as_user("member")).json()
+    assert {item["resource_name"] for item in mine} == {"A101", "A102"}
+    assert client.get("/bookings/mine", headers=as_user("guest")).json() == []

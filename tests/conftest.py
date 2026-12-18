@@ -1,38 +1,47 @@
+import os
 from collections.abc import Iterator
-from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import create_engine, make_url, text
 
-from booking_app.core.db import make_engine
-from booking_app.core.web import get_session
-from booking_app.main import app
-from booking_app.schema import create_schema
-from booking_app.users.models import Role
-from booking_app.users.service import ensure_user
+from booking_app.core.db import LOCAL_URL, driver_url
+from booking_app.main import create_app
+from booking_app.migrate import migrate
+from booking_app.seed import seed
+
+
+@pytest.fixture(scope="session")
+def migrated_url() -> Iterator[str]:
+    """Окрема база на кожен прогін: паралельні запуски не заважають одне одному."""
+    server = make_url(driver_url(os.getenv("TEST_DATABASE_URL", LOCAL_URL)))
+    name = f"test_{uuid4().hex}"
+    admin = create_engine(server, isolation_level="AUTOCOMMIT")
+    with admin.connect() as connection:
+        connection.execute(text(f"CREATE DATABASE {name}"))
+    url = server.set(database=name).render_as_string(hide_password=False)
+    try:
+        migrate(url)
+        yield url
+    finally:
+        with admin.connect() as connection:
+            connection.execute(text(f"DROP DATABASE {name} WITH (FORCE)"))
+        admin.dispose()
 
 
 @pytest.fixture
-def sessions(tmp_path: Path) -> Iterator[sessionmaker[Session]]:
-    engine = make_engine(f"sqlite:///{tmp_path / 'test.db'}")
-    create_schema(engine)
-    factory = sessionmaker(engine, expire_on_commit=False)
-    with factory() as session:
-        ensure_user(session, "admin", "Адміністратор", Role.ADMIN)
-        ensure_user(session, "member", "Учасник", Role.MEMBER)
-        ensure_user(session, "other", "Інший учасник", Role.MEMBER)
-    yield factory
+def url(migrated_url: str) -> str:
+    """Порожня база з трьома користувачами."""
+    engine = create_engine(migrated_url)
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE bookings, resources, users"))
     engine.dispose()
+    seed(migrated_url)
+    return migrated_url
 
 
 @pytest.fixture
-def client(sessions: sessionmaker[Session]) -> Iterator[TestClient]:
-    def override() -> Iterator[Session]:
-        with sessions() as session:
-            yield session
-
-    app.dependency_overrides[get_session] = override
-    # Без "with": lifespan не запускається, тож робоча booking.db не створюється.
-    yield TestClient(app)
-    app.dependency_overrides.clear()
+def client(url: str) -> Iterator[TestClient]:
+    with TestClient(create_app(url)) as client:
+        yield client

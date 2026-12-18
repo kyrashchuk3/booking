@@ -2,36 +2,47 @@
 
 Застосунок для бронювання аудиторій та обладнання. Головне правило: один ресурс не можна забронювати двічі на той самий час.
 
+## Захист
+
+| Документ | Завдання |
+| --- | --- |
+| [DEFENSE-task1.md](DEFENSE-task1.md) | Завдання 1: фундамент |
+| [DEFENSE-task2.md](DEFENSE-task2.md) | Завдання 2: API та база |
+
+## Документи
+
 | Документ | Що в ньому |
 | --- | --- |
-| [DEFENSE-task1.md](DEFENSE-task1.md) | Захист завдання 1, точка входу для рев'ю |
-| [spec.md](spec.md) | Намір і критерії прийняття |
-| [docs/architecture.md](docs/architecture.md) | Модулі, ER-діаграма, зміни даних |
+| [docs/architecture.md](docs/architecture.md) | Модулі, рівні, ER-діаграма |
+| [docs/api.md](docs/api.md) | Сценарії та помилки API |
 | [adr/](adr/) | Ключові рішення |
 | [standards/](standards/) | Стандарти проєкту |
 | [ai/](ai/) | Слід роботи з AI |
 
 ## Запуск
 
-Потрібні Git і [uv](https://docs.astral.sh/uv/getting-started/installation/).
+Потрібні [uv](https://docs.astral.sh/uv/getting-started/installation/), Git і Docker.
 
 ```sh
 uv sync
 git config core.hooksPath .githooks
-uv run python -m booking_app.seed
-uv run uvicorn booking_app.main:app --reload
+uv run python scripts/dev.py setup
+uv run uvicorn booking_app.main:app --reload --no-access-log
 ```
 
-Документація API: <http://127.0.0.1:8000/docs>. У заголовку `X-User-Id` вкажіть `admin` або `member`.
+Локальна база працює на порту 55432, щоб не зачепити іншу.
 
-## Перевірки
+Документація API: <http://127.0.0.1:8000/docs>. У заголовку `X-User-Id` вкажіть `admin`, `member` або `guest`.
 
-```sh
-uv run python scripts/check.py
-```
+## Команди
 
-Ті самі інструменти запускає git-hook: швидкий набір на коміт, повний на push. Перелік у [standards/checks.md](standards/checks.md).
+| Команда | Що робить |
+| --- | --- |
+| `uv run python scripts/check.py` | Усі перевірки, як у git-hook |
+| `uv run python scripts/dev.py test` | База та всі тести однією командою |
+
+Команди однакові для Windows, macOS і Linux, тому окремого Makefile немає.
 
 ## Стек
 
-Python 3.12+, FastAPI, SQLAlchemy, SQLite, uv, Ruff, mypy, pytest, import-linter.
+Python 3.12+, FastAPI, SQLAlchemy, PostgreSQL, Alembic, uv, Ruff, mypy, pytest, import-linter.

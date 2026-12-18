@@ -1,14 +1,11 @@
 from typing import Annotated
 
-from fastapi import Depends, Header
+from fastapi import Header
 
-from booking_app.core.web import SessionDep
+from booking_app.core.context import current_context
 from booking_app.users import service
 
 
-def current_actor(session: SessionDep, x_user_id: Annotated[str, Header()]) -> service.Actor:
+def authenticate(x_user_id: Annotated[str | None, Header()] = None) -> None:
     """Тимчасова заміна входу: довіряємо заголовку X-User-Id. Не для продакшену."""
-    return service.get_actor(session, x_user_id)
-
-
-ActorDep = Annotated[service.Actor, Depends(current_actor)]
+    current_context().actor = service.identify(x_user_id)
