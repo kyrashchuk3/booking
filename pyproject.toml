@@ -55,7 +55,7 @@ include_external_packages = true
 name = "Залежності йдуть лише згори вниз"
 type = "layers"
 layers = [
-  "booking_app.main | booking_app.seed",
+  "booking_app.main | booking_app.seed | booking_app.maintenance",
   "booking_app.middleware",
   "booking_app.bookings",
   "booking_app.resources",

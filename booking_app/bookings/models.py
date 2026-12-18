@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -24,6 +24,12 @@ class Booking(Base):
             where=text("status = 'active'"),
             using="gist",
             name="booking_no_overlap",
+        ),
+        Index(
+            "ix_bookings_schedule",
+            "resource_id",
+            "starts_at",
+            postgresql_where=text("status = 'active'"),
         ),
         UniqueConstraint("user_id", "idempotency_key", name="booking_idempotency"),
     )

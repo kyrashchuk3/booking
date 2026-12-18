@@ -1,0 +1,23 @@
+# Стейдж на Render. Новий деплой починається лише після зеленого CI на main.
+databases:
+  - name: booking-staging-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: booking-staging
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: booking-staging-db
+          property: connectionString
+      - key: SEED_DEMO
+        value: "1"

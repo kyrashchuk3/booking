@@ -40,6 +40,7 @@ def setup() -> None:
     start_database()
     python("-m", "booking_app.migrate")
     python("-m", "booking_app.seed")
+    python("-m", "booking_app.maintenance")
 
 
 def test() -> None:

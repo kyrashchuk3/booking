@@ -9,6 +9,7 @@
 | [DEFENSE-task1.md](DEFENSE-task1.md) | Завдання 1: фундамент |
 | [DEFENSE-task2.md](DEFENSE-task2.md) | Завдання 2: API та база |
 | [DEFENSE-task3.md](DEFENSE-task3.md) | Завдання 3: тести |
+| [DEFENSE-task4.md](DEFENSE-task4.md) | Завдання 4: CI/CD |
 
 ## Документи
 
@@ -17,6 +18,7 @@
 | [docs/architecture.md](docs/architecture.md) | Модулі, рівні, ER-діаграма |
 | [docs/api.md](docs/api.md) | Сценарії та помилки API |
 | [docs/testing.md](docs/testing.md) | Рівні тестів і мутаційний звіт |
+| [docs/delivery.md](docs/delivery.md) | CI, політика мерджа, стейдж, міграції |
 | [adr/](adr/) | Ключові рішення |
 | [standards/](standards/) | Стандарти проєкту |
 | [ai/](ai/) | Слід роботи з AI |
