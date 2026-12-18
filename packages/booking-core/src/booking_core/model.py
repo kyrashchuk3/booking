@@ -1,11 +1,17 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, time, tzinfo
 from enum import StrEnum
 
 
 class BookingStatus(StrEnum):
     ACTIVE = "active"
+    PENDING = "pending"  # поза робочими годинами: чекає на рішення викладача
+    REJECTED = "rejected"
     CANCELLED = "cancelled"
+
+
+# Ці статуси займають час: на нього не можна поставити інше бронювання.
+OCCUPYING = (BookingStatus.ACTIVE, BookingStatus.PENDING)
 
 
 @dataclass(frozen=True)
@@ -26,3 +32,13 @@ class Booking:
     status: BookingStatus
     created_at: datetime
     idempotency_key: str | None
+
+
+@dataclass(frozen=True)
+class WorkingHours:
+    """Коли бронювання стає активним одразу. Налаштовує викладач."""
+
+    days: frozenset[int]  # 0 — понеділок, 6 — неділя
+    opens: time
+    closes: time
+    zone: tzinfo

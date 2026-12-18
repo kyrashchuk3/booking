@@ -16,7 +16,7 @@ class BookingRow(Base):
         ExcludeConstraint(
             ("resource_id", "="),
             (text("tstzrange(starts_at, ends_at)"), "&&"),
-            where=text("status = 'active'"),
+            where=text("status IN ('active', 'pending')"),
             using="gist",
             name="booking_no_overlap",
         ),

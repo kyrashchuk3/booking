@@ -9,6 +9,8 @@ flowchart TD
     main["main: збирання застосунку"] --> middleware["middleware: контекст і помилки"]
     middleware --> bookings["bookings: бронювання"]
     bookings --> resources["resources: ресурси"]
+    bookings --> settings["settings: робочі години"]
+    settings --> users
     resources --> users["users: користувачі та ролі"]
     users --> core["core: контекст, база, логер"]
     core --> library["booking-core: правила бронювання"]

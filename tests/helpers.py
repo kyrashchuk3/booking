@@ -3,7 +3,11 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-DAY = (datetime.now(UTC) + timedelta(days=7)).replace(hour=0, minute=0, second=0, microsecond=0)
+_WEEK_AHEAD = (datetime.now(UTC) + timedelta(days=7)).replace(
+    hour=0, minute=0, second=0, microsecond=0
+)
+# Четвер: типовий робочий день. 10:00–12:00 UTC це 12:00–15:00 за Києвом, усередині робочих годин.
+DAY = _WEEK_AHEAD + timedelta(days=(3 - _WEEK_AHEAD.weekday()) % 7)
 
 
 def as_user(user: str) -> dict[str, str]:

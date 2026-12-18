@@ -2,11 +2,12 @@
 
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, time, timedelta
 from itertools import count
 
 import pytest
 from booking_core import (
+    OCCUPYING,
     Actor,
     Booking,
     BookingConflictError,
@@ -15,6 +16,7 @@ from booking_core import (
     BookingService,
     BookingStatus,
     InvalidBookingError,
+    WorkingHours,
 )
 
 pytestmark = pytest.mark.smoke
@@ -23,6 +25,17 @@ NOW = datetime(2030, 1, 1, 12, tzinfo=UTC)
 HOUR = timedelta(hours=1)
 OWNER = Actor("owner", is_admin=False)
 STRANGER = Actor("stranger", is_admin=False)
+TEACHER = Actor("teacher", is_admin=True)
+
+
+class Hours:
+    """Робочі години, які тест може змінити."""
+
+    def __init__(self) -> None:
+        self.value = WorkingHours(frozenset({0, 1, 2, 3, 4}), time(0), time.max, UTC)
+
+    def get(self) -> WorkingHours:
+        return self.value
 
 
 class MemoryStore:
@@ -42,12 +55,19 @@ class MemoryStore:
     def add_if_free(self, new: Booking) -> Booking | None:
         if self.rival is not None:  # паралельний запит устиг між перевіркою і записом
             return self.rival
-        active = [b for b in self.rows.values() if b.status is BookingStatus.ACTIVE]
+        active = [b for b in self.rows.values() if b.status in OCCUPYING]
         if any(b.starts_at < new.ends_at and b.ends_at > new.starts_at for b in active):
             return None
         self.writes += 1
         self.rows[new.id] = new
         return new
+
+    def set_status(self, booking_id: str, status: BookingStatus) -> None:
+        self.writes += 1
+        self.rows[booking_id] = replace(self.rows[booking_id], status=status)
+
+    def list_pending(self) -> Sequence[Booking]:
+        return [b for b in self.rows.values() if b.status is BookingStatus.PENDING]
 
     def cancel(self, booking_id: str) -> None:
         self.writes += 1
@@ -85,9 +105,14 @@ def store() -> MemoryStore:
 
 
 @pytest.fixture
-def service(store: MemoryStore) -> BookingService:
+def hours() -> Hours:
+    return Hours()
+
+
+@pytest.fixture
+def service(store: MemoryStore, hours: Hours) -> BookingService:
     ids = (f"b{number}" for number in count(1))
-    return BookingService(store, Catalog(), now=lambda: NOW, new_id=lambda: next(ids))
+    return BookingService(store, Catalog(), hours, now=lambda: NOW, new_id=lambda: next(ids))
 
 
 def test_create_fills_every_field(service: BookingService, store: MemoryStore) -> None:
@@ -165,8 +190,52 @@ def test_mine_adds_resource_names(service: BookingService) -> None:
 
 
 def test_default_clock_and_ids() -> None:
-    service = BookingService(MemoryStore(), Catalog())
+    service = BookingService(MemoryStore(), Catalog(), Hours())
     start = datetime.now(UTC) + HOUR
+    while start.weekday() >= 5:  # у вихідні бронювати не можна
+        start += timedelta(days=1)
     booking = service.create(OWNER, "a101", start, start + HOUR)
     assert datetime.now(UTC) - booking.created_at < timedelta(minutes=1)
     assert len(booking.id) == 36
+
+
+def test_outside_working_hours_waits_for_teacher(service: BookingService, hours: Hours) -> None:
+    hours.value = WorkingHours(frozenset({1}), time(13), time(16), UTC)  # NOW — вівторок 12:00
+    pending = service.create(OWNER, "a101", NOW, NOW + HOUR)
+    assert pending.status is BookingStatus.PENDING
+    with pytest.raises(BookingConflictError, match="зайнято"):
+        service.create(STRANGER, "a101", NOW, NOW + HOUR)
+    inside = service.create(OWNER, "a101", NOW + HOUR, NOW + 2 * HOUR)
+    assert inside.status is BookingStatus.ACTIVE
+
+
+def test_teacher_reviews_requests(
+    service: BookingService, store: MemoryStore, hours: Hours
+) -> None:
+    hours.value = WorkingHours(frozenset({1}), time(14), time(16), UTC)  # до 14:00 заявки
+    first = service.create(OWNER, "a101", NOW, NOW + HOUR)
+    second = service.create(OWNER, "a101", NOW + HOUR, NOW + 2 * HOUR)
+    with pytest.raises(BookingForbiddenError):
+        service.pending(OWNER)
+    with pytest.raises(BookingForbiddenError):
+        service.approve(OWNER, first.id)
+    assert service.pending(TEACHER) == [first, second]
+    assert service.approve(TEACHER, first.id).status is BookingStatus.ACTIVE
+    assert service.reject(TEACHER, second.id).status is BookingStatus.REJECTED
+    assert store.rows[first.id].status is BookingStatus.ACTIVE
+    assert store.rows[second.id].status is BookingStatus.REJECTED
+    assert service.pending(TEACHER) == []
+    with pytest.raises(BookingConflictError, match="не очікує"):
+        service.approve(TEACHER, second.id)
+    with pytest.raises(BookingNotFoundError):
+        service.reject(TEACHER, "missing")
+    # Відхилена заявка звільняє час, а скасування її вже не змінює.
+    assert service.cancel(OWNER, second.id).status is BookingStatus.REJECTED
+    retry = service.create(STRANGER, "a101", NOW + HOUR, NOW + 2 * HOUR)
+    assert retry.status is BookingStatus.PENDING
+
+
+def test_weekend_is_rejected(service: BookingService) -> None:
+    saturday = NOW + timedelta(days=4)
+    with pytest.raises(InvalidBookingError, match="вихідні"):
+        service.create(OWNER, "a101", saturday, saturday + HOUR)

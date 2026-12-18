@@ -6,7 +6,7 @@ from uuid import uuid4
 from booking_core import rules
 from booking_core.errors import BookingConflictError, BookingNotFoundError
 from booking_core.model import Actor, Booking, BookingStatus
-from booking_core.ports import BookingStore, ResourceCatalog
+from booking_core.ports import BookingStore, ResourceCatalog, WorkingHoursSource
 
 DEFAULT_SCHEDULE = timedelta(days=7)
 
@@ -24,11 +24,13 @@ class BookingService:
         self,
         store: BookingStore,
         catalog: ResourceCatalog,
+        hours: WorkingHoursSource,
         now: Callable[[], datetime] = _utc_now,
         new_id: Callable[[], str] = _new_id,
     ) -> None:
         self._store = store
         self._catalog = catalog
+        self._hours = hours
         self._now = now
         self._new_id = new_id
 
@@ -59,6 +61,7 @@ class BookingService:
                 return existing
 
         rules.check_period(starts_at, ends_at, now=new.created_at)
+        new = replace(new, status=rules.decide_status(starts_at, ends_at, self._hours.get()))
         self._catalog.ensure_bookable(resource_id)
 
         saved = self._store.add_if_free(new)
@@ -73,10 +76,30 @@ class BookingService:
         if booking is None:
             raise BookingNotFoundError("Бронювання не знайдено")
         rules.check_can_cancel(booking, actor)
-        if booking.status == BookingStatus.CANCELLED:
+        if booking.status not in (BookingStatus.ACTIVE, BookingStatus.PENDING):
             return booking
         self._store.cancel(booking_id)
         return replace(booking, status=BookingStatus.CANCELLED)
+
+    def pending(self, actor: Actor) -> Sequence[Booking]:
+        """Заявки поза робочими годинами, що чекають на рішення викладача."""
+        rules.check_can_review(actor)
+        return self._store.list_pending()
+
+    def approve(self, actor: Actor, booking_id: str) -> Booking:
+        return self._review(actor, booking_id, BookingStatus.ACTIVE)
+
+    def reject(self, actor: Actor, booking_id: str) -> Booking:
+        return self._review(actor, booking_id, BookingStatus.REJECTED)
+
+    def _review(self, actor: Actor, booking_id: str, status: BookingStatus) -> Booking:
+        rules.check_can_review(actor)
+        booking = self._store.get(booking_id)
+        if booking is None:
+            raise BookingNotFoundError("Бронювання не знайдено")
+        rules.check_pending(booking)
+        self._store.set_status(booking_id, status)
+        return replace(booking, status=status)
 
     def schedule(
         self,

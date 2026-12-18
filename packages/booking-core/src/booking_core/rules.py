@@ -1,15 +1,17 @@
 """Правила бронювання: лише вхідні дані та рішення."""
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 from booking_core.errors import (
     BookingConflictError,
     BookingForbiddenError,
     InvalidBookingError,
 )
-from booking_core.model import Actor, Booking
+from booking_core.model import Actor, Booking, BookingStatus, WorkingHours
 
 MAX_SCHEDULE = timedelta(days=31)
+WEEKEND = frozenset({5, 6})
+TICK = timedelta(microseconds=1)
 
 
 def check_period(starts_at: datetime, ends_at: datetime, now: datetime) -> None:
@@ -40,3 +42,36 @@ def check_same_request(saved: Booking, new: Booking) -> None:
         new.ends_at,
     ):
         raise BookingConflictError("Цей Idempotency-Key уже використано для іншого запиту")
+
+
+def _local_days(starts_at: datetime, ends_at: datetime, hours: WorkingHours) -> list[date]:
+    """Дні за місцевим часом, яких торкається бронювання. Кінець у проміжок не входить."""
+    first = starts_at.astimezone(hours.zone).date()
+    last = (ends_at - TICK).astimezone(hours.zone).date()
+    return [first + timedelta(days=n) for n in range((last - first).days + 1)]
+
+
+def decide_status(starts_at: datetime, ends_at: datetime, hours: WorkingHours) -> BookingStatus:
+    """У вихідні заборонено; у робочі години активне; решта йде на розгляд викладачу."""
+    days = _local_days(starts_at, ends_at, hours)
+    if any(day.weekday() in WEEKEND for day in days):
+        raise InvalidBookingError("У вихідні бронювати не можна")
+    local_start = starts_at.astimezone(hours.zone)
+    local_end = ends_at.astimezone(hours.zone)
+    closing = datetime.combine(local_start.date(), hours.closes, tzinfo=hours.zone)
+    inside = (
+        local_start.weekday() in hours.days
+        and hours.opens <= local_start.time()
+        and local_end <= closing
+    )
+    return BookingStatus.ACTIVE if inside else BookingStatus.PENDING
+
+
+def check_can_review(actor: Actor) -> None:
+    if not actor.is_admin:
+        raise BookingForbiddenError("Розглядати заявки може лише викладач")
+
+
+def check_pending(booking: Booking) -> None:
+    if booking.status != BookingStatus.PENDING:
+        raise BookingConflictError("Ця заявка вже не очікує розгляду")

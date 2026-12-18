@@ -60,6 +60,12 @@ def list_my_bookings(service: ServiceDep) -> list[MyBookingOut]:
     ]
 
 
+@router.get("/pending", response_model=list[BookingOut])
+def list_pending(service: ServiceDep) -> Sequence[Booking]:
+    """Заявки поза робочими годинами. Лише для викладача."""
+    return service.pending(current_actor())
+
+
 @router.post("", response_model=BookingOut, status_code=201)
 def create_booking(
     service: ServiceDep,
@@ -74,3 +80,13 @@ def create_booking(
 @router.post("/{booking_id}/cancel", response_model=BookingOut)
 def cancel_booking(service: ServiceDep, booking_id: str) -> Booking:
     return service.cancel(current_actor(), booking_id)
+
+
+@router.post("/{booking_id}/approve", response_model=BookingOut)
+def approve_booking(service: ServiceDep, booking_id: str) -> Booking:
+    return service.approve(current_actor(), booking_id)
+
+
+@router.post("/{booking_id}/reject", response_model=BookingOut)
+def reject_booking(service: ServiceDep, booking_id: str) -> Booking:
+    return service.reject(current_actor(), booking_id)

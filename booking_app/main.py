@@ -15,6 +15,8 @@ from booking_app.core.logs import setup_logging
 from booking_app.middleware import ProcessMiddleware
 from booking_app.resources import service as resources
 from booking_app.resources.router import router as resources_router
+from booking_app.settings import service as working_hours
+from booking_app.settings.router import router as settings_router
 
 
 def create_app(url: str | None = None) -> FastAPI:
@@ -31,10 +33,13 @@ def create_app(url: str | None = None) -> FastAPI:
 
     app = FastAPI(title="Booking", lifespan=lifespan)
     # Єдине місце, де бібліотека отримує реалізації своїх залежностей.
-    app.state.bookings = BookingService(store=SqlBookingStore(), catalog=resources)
+    app.state.bookings = BookingService(
+        store=SqlBookingStore(), catalog=resources, hours=working_hours
+    )
     app.add_middleware(ProcessMiddleware)
     app.include_router(resources_router)
     app.include_router(bookings_router)
+    app.include_router(settings_router)
 
     @app.get("/health")
     def health() -> dict[str, str]:
