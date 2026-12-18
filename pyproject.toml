@@ -1,0 +1,67 @@
+[project]
+name = "booking-app"
+version = "0.1.0"
+description = "Бронювання спільних ресурсів без накладок у часі"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["fastapi>=0.115", "sqlalchemy>=2.0", "uvicorn>=0.30"]
+
+[dependency-groups]
+dev = ["httpx2", "import-linter>=2.1", "mypy>=1.13", "pytest>=8.3", "ruff>=0.8"]
+
+[build-system]
+requires = ["uv_build>=0.8,<1"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "ANN"]
+
+[tool.mypy]
+strict = true
+files = ["booking_app", "tests", "scripts"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["smoke: мінімальна перевірка, яка запускається на кожен коміт"]
+addopts = "--strict-markers"
+
+# Межі модулів. Порушення блокує коміт, див. standards/checks.md
+[tool.importlinter]
+root_package = "booking_app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Залежності йдуть лише згори вниз"
+type = "layers"
+layers = [
+  "booking_app.main | booking_app.seed",
+  "booking_app.schema",
+  "booking_app.bookings",
+  "booking_app.resources",
+  "booking_app.users",
+  "booking_app.core",
+]
+
+[[tool.importlinter.contracts]]
+name = "Бізнес-правила не знають про HTTP"
+type = "forbidden"
+source_modules = [
+  "booking_app.bookings.service",
+  "booking_app.resources.service",
+  "booking_app.users.service",
+]
+forbidden_modules = ["fastapi", "starlette"]
+
+[[tool.importlinter.contracts]]
+name = "Бронювання не читає чужі таблиці напряму"
+type = "forbidden"
+source_modules = ["booking_app.bookings"]
+forbidden_modules = ["booking_app.resources.models", "booking_app.users.models"]
+allow_indirect_imports = true
