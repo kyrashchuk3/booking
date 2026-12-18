@@ -1,14 +1,13 @@
 from collections.abc import Sequence
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict, Field
 
-from booking_app.core.web import SessionDep
 from booking_app.resources import service
 from booking_app.resources.models import Resource
-from booking_app.users.dependencies import ActorDep
+from booking_app.users.dependencies import authenticate
 
-router = APIRouter(prefix="/resources", tags=["resources"])
+router = APIRouter(prefix="/resources", tags=["resources"], dependencies=[Depends(authenticate)])
 
 
 class ResourceIn(BaseModel):
@@ -24,15 +23,15 @@ class ResourceOut(BaseModel):
 
 
 @router.get("", response_model=list[ResourceOut])
-def list_resources(session: SessionDep) -> Sequence[Resource]:
-    return service.list_active(session)
+def list_resources() -> Sequence[Resource]:
+    return service.list_active()
 
 
 @router.post("", response_model=ResourceOut, status_code=201)
-def create_resource(data: ResourceIn, session: SessionDep, actor: ActorDep) -> Resource:
-    return service.create(session, actor, data.name)
+def create_resource(data: ResourceIn) -> Resource:
+    return service.create(data.name)
 
 
 @router.delete("/{resource_id}", status_code=204)
-def deactivate_resource(resource_id: str, session: SessionDep, actor: ActorDep) -> None:
-    service.deactivate(session, actor, resource_id)
+def deactivate_resource(resource_id: str) -> None:
+    service.deactivate(resource_id)

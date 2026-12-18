@@ -1,63 +1,65 @@
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from uuid import uuid4
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
+from booking_app.bookings import repository, rules
 from booking_app.bookings.models import Booking, BookingStatus
-from booking_app.core.errors import (
-    ConflictError,
-    ForbiddenError,
-    InvalidInputError,
-    NotFoundError,
-)
-from booking_app.resources.service import ensure_bookable
-from booking_app.users.service import Actor
+from booking_app.core.context import current_actor
+from booking_app.core.errors import ConflictError, NotFoundError
+from booking_app.resources import service as resources
 
 
 def create(
-    session: Session, actor: Actor, resource_id: str, starts_at: datetime, ends_at: datetime
+    resource_id: str, starts_at: datetime, ends_at: datetime, idempotency_key: str | None
 ) -> Booking:
-    if starts_at >= ends_at:
-        raise InvalidInputError("Початок має бути раніше за кінець")
-    if starts_at < datetime.now(UTC):
-        raise InvalidInputError("Не можна бронювати час у минулому")
-    ensure_bookable(session, resource_id)
-
-    # Проміжок [початок, кінець): 10:00-11:00 і 11:00-12:00 не перетинаються.
-    overlap = select(Booking.id).where(
-        Booking.resource_id == resource_id,
-        Booking.status == BookingStatus.ACTIVE,
-        Booking.starts_at < ends_at,
-        Booking.ends_at > starts_at,
+    actor = current_actor()
+    new = Booking(
+        id=str(uuid4()),
+        resource_id=resource_id,
+        user_id=actor.id,
+        starts_at=starts_at,
+        ends_at=ends_at,
+        status=BookingStatus.ACTIVE,
+        created_at=datetime.now(UTC),
+        idempotency_key=idempotency_key,
     )
-    if session.scalars(overlap.limit(1)).first() is not None:
+    # Повтор перевіряємо першим: він має вдатися, навіть якщо час уже минув
+    # або ресурс відтоді вивели з користування.
+    if idempotency_key is not None:
+        existing = repository.find_by_key(actor.id, idempotency_key)
+        if existing is not None:
+            rules.check_same_request(existing, new)
+            return existing
+
+    rules.check_period(starts_at, ends_at, now=new.created_at)
+    resources.ensure_bookable(resource_id)
+
+    saved = repository.add_if_free(new)
+    if saved is None:
         raise ConflictError("Цей час уже зайнято")
-
-    booking = Booking(
-        resource_id=resource_id, user_id=actor.id, starts_at=starts_at, ends_at=ends_at
-    )
-    session.add(booking)
-    session.commit()
-    return booking
+    rules.check_same_request(saved, new)
+    return saved
 
 
-def cancel(session: Session, actor: Actor, booking_id: str) -> Booking:
+def cancel(booking_id: str) -> Booking:
     """Повторне скасування нічого не змінює."""
-    booking = session.get(Booking, booking_id)
+    actor = current_actor()
+    booking = repository.get(booking_id)
     if booking is None:
         raise NotFoundError("Бронювання не знайдено")
-    if booking.user_id != actor.id and not actor.is_admin:
-        raise ForbiddenError("Скасувати може лише власник або адміністратор")
-    booking.status = BookingStatus.CANCELLED
-    session.commit()
+    rules.check_can_cancel(booking, actor)
+    if booking.status is BookingStatus.ACTIVE:
+        repository.cancel(booking_id)
+        booking.status = BookingStatus.CANCELLED
     return booking
 
 
-def list_for_resource(session: Session, resource_id: str) -> Sequence[Booking]:
-    query = (
-        select(Booking)
-        .where(Booking.resource_id == resource_id, Booking.status == BookingStatus.ACTIVE)
-        .order_by(Booking.starts_at)
-    )
-    return session.scalars(query).all()
+def list_for_resource(resource_id: str) -> Sequence[Booking]:
+    resources.ensure_exists(resource_id)
+    return repository.list_active_for_resource(resource_id)
+
+
+def list_mine() -> list[tuple[Booking, str]]:
+    """Бронювання ініціатора разом із назвами ресурсів."""
+    bookings = repository.list_for_user(current_actor().id)
+    return [(booking, resources.get_name(booking.resource_id)) for booking in bookings]

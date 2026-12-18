@@ -1,13 +1,11 @@
-from uuid import uuid4
-
 from sqlalchemy.orm import Mapped, mapped_column
 
-from booking_app.core.db import Base
+from booking_app.core.orm import Base
 
 
 class Resource(Base):
     __tablename__ = "resources"
 
-    id: Mapped[str] = mapped_column(primary_key=True, default=lambda: str(uuid4()))
+    id: Mapped[str] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(unique=True)
-    is_active: Mapped[bool] = mapped_column(default=True)
+    is_active: Mapped[bool]

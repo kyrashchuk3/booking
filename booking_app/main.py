@@ -1,50 +1,40 @@
-"""Збирає модулі в один застосунок і перекладає помилки у HTTP."""
+"""Збирає модулі в один застосунок і готує ресурси на старті."""
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI
 
 from booking_app.bookings.router import router as bookings_router
-from booking_app.core.db import database_url, make_engine, make_session_factory
-from booking_app.core.errors import (
-    ConflictError,
-    DomainError,
-    ForbiddenError,
-    InvalidInputError,
-    NotFoundError,
-)
+from booking_app.core.context import Context, current_context, use_context
+from booking_app.core.db import Database
+from booking_app.core.logs import setup_logging
+from booking_app.middleware import ProcessMiddleware
 from booking_app.resources.router import router as resources_router
-from booking_app.schema import create_schema
-
-STATUS_CODES: dict[type[DomainError], int] = {
-    NotFoundError: 404,
-    ForbiddenError: 403,
-    ConflictError: 409,
-    InvalidInputError: 422,
-}
+from booking_app.users.service import ensure_demo_users
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    engine = make_engine(database_url())
-    create_schema(engine)
-    app.state.sessions = make_session_factory(engine)
-    yield
-    engine.dispose()
+def create_app() -> FastAPI:
+    setup_logging()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.db = Database()
+        with use_context(Context(process_id="startup", db=app.state.db)):
+            ensure_demo_users()
+        yield
+
+    app = FastAPI(title="Booking", lifespan=lifespan)
+    app.add_middleware(ProcessMiddleware)
+    app.include_router(resources_router)
+    app.include_router(bookings_router)
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        current_context().db.check()
+        return {"status": "ok"}
+
+    return app
 
 
-app = FastAPI(title="Booking", lifespan=lifespan)
-app.include_router(resources_router)
-app.include_router(bookings_router)
-
-
-@app.exception_handler(DomainError)
-async def handle_domain_error(_request: Request, error: DomainError) -> JSONResponse:
-    return JSONResponse({"detail": str(error)}, status_code=STATUS_CODES.get(type(error), 400))
-
-
-@app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+app = create_app()
