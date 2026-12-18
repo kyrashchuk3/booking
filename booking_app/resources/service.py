@@ -26,15 +26,19 @@ def deactivate(resource_id: str) -> None:
         raise NotFoundError("Ресурс не знайдено")
 
 
-def ensure_exists(resource_id: str) -> Resource:
+def _get(resource_id: str) -> Resource:
     resource = repository.get(resource_id)
     if resource is None:
         raise NotFoundError("Ресурс не знайдено")
     return resource
 
 
+def ensure_exists(resource_id: str) -> None:
+    _get(resource_id)
+
+
 def ensure_bookable(resource_id: str) -> None:
-    if not ensure_exists(resource_id).is_active:
+    if not _get(resource_id).is_active:
         raise ConflictError("Ресурс виведено з користування")
 
 

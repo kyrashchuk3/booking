@@ -1,64 +1,90 @@
+"""Реалізація BookingStore для PostgreSQL."""
+
 import logging
 from collections.abc import Sequence
+from dataclasses import asdict, fields
+from datetime import datetime
+from typing import Any
 
-from sqlalchemy import select, update
+from booking_core import Booking, BookingStatus
+from sqlalchemy import Select, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
 
-from booking_app.bookings.models import Booking, BookingStatus
+from booking_app.bookings.models import BookingRow
 from booking_app.core.context import current_context
 
 logger = logging.getLogger(__name__)
 
-
-def get(booking_id: str) -> Booking | None:
-    booking = current_context().db.run("bookings.get", lambda s: s.get(Booking, booking_id))
-    logger.info("bookings.get: %s", "знайдено" if booking else "немає")
-    return booking
+# Читаємо колонки, а не об'єкти ORM: вони дорожчі, а зміни ми тут не відстежуємо.
+COLUMNS = [getattr(BookingRow, field.name) for field in fields(Booking)]
 
 
-def find_by_key(user_id: str, key: str) -> Booking | None:
-    query = select(Booking).where(Booking.user_id == user_id, Booking.idempotency_key == key)
-    found = current_context().db.run("bookings.find_by_key", lambda s: s.scalar(query))
-    logger.info("bookings.find_by_key: %s", "знайдено" if found else "немає")
-    return found
-
-
-def add_if_free(new: Booking) -> Booking | None:
-    """Повертає бронювання, раніше створене з тим самим ключем, або None, якщо час зайнято."""
-    try:
-        current_context().db.run("bookings.add", lambda session: session.add(new))
-    except IntegrityError as error:
-        constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
-        if constraint not in ("booking_no_overlap", "booking_idempotency"):
-            raise
-        # Паралельний повтор порушує обидва обмеження, тому спершу шукаємо за ключем.
-        key = new.idempotency_key
-        existing = find_by_key(new.user_id, key) if key is not None else None
-        logger.info("bookings.add_if_free: %s", "це повтор" if existing else "час зайнято")
-        return existing
-    logger.info("bookings.add_if_free: додано")
-    return new
-
-
-def cancel(booking_id: str) -> None:
-    query = update(Booking).where(Booking.id == booking_id).values(status=BookingStatus.CANCELLED)
-    current_context().db.run("bookings.cancel", lambda session: session.execute(query))
-    logger.info("bookings.cancel: змінено")
-
-
-def list_active_for_resource(resource_id: str) -> Sequence[Booking]:
-    query = (
-        select(Booking)
-        .where(Booking.resource_id == resource_id, Booking.status == BookingStatus.ACTIVE)
-        .order_by(Booking.starts_at)
+def schedule_query(resource_id: str, period_from: datetime, period_to: datetime) -> Select[Any]:
+    period = func.tstzrange(period_from, period_to)
+    return (
+        select(*COLUMNS)
+        .where(
+            BookingRow.resource_id == resource_id,
+            BookingRow.status == BookingStatus.ACTIVE,
+            func.tstzrange(BookingRow.starts_at, BookingRow.ends_at).op("&&")(period),
+        )
+        .order_by(BookingRow.starts_at)
     )
-    found = current_context().db.run("bookings.list_resource", lambda s: s.scalars(query).all())
-    logger.info("bookings.list_active_for_resource: рядків %d", len(found))
-    return found
 
 
-def list_for_user(user_id: str) -> Sequence[Booking]:
-    query = select(Booking).where(Booking.user_id == user_id).order_by(Booking.starts_at)
-    found = current_context().db.run("bookings.list_user", lambda s: s.scalars(query).all())
-    logger.info("bookings.list_for_user: рядків %d", len(found))
-    return found
+def user_query(user_id: str) -> Select[Any]:
+    return select(*COLUMNS).where(BookingRow.user_id == user_id).order_by(BookingRow.starts_at)
+
+
+class SqlBookingStore:
+    def get(self, booking_id: str) -> Booking | None:
+        return self._one("bookings.get", select(*COLUMNS).where(BookingRow.id == booking_id))
+
+    def find_by_key(self, user_id: str, key: str) -> Booking | None:
+        query = select(*COLUMNS).where(
+            BookingRow.user_id == user_id, BookingRow.idempotency_key == key
+        )
+        return self._one("bookings.find_by_key", query)
+
+    def add_if_free(self, new: Booking) -> Booking | None:
+        query = insert(BookingRow).values(**asdict(new))
+        try:
+            current_context().db.run("bookings.add", lambda session: session.execute(query))
+        except IntegrityError as error:
+            constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+            if constraint not in ("booking_no_overlap", "booking_idempotency"):
+                raise
+            # Паралельний повтор порушує обидва обмеження, тому спершу шукаємо за ключем.
+            key = new.idempotency_key
+            existing = self.find_by_key(new.user_id, key) if key is not None else None
+            logger.info("bookings.add_if_free: %s", "це повтор" if existing else "час зайнято")
+            return existing
+        logger.info("bookings.add_if_free: додано")
+        return new
+
+    def cancel(self, booking_id: str) -> None:
+        query = (
+            update(BookingRow)
+            .where(BookingRow.id == booking_id)
+            .values(status=BookingStatus.CANCELLED)
+        )
+        current_context().db.run("bookings.cancel", lambda session: session.execute(query))
+        logger.info("bookings.cancel: змінено")
+
+    def list_active(
+        self, resource_id: str, period_from: datetime, period_to: datetime
+    ) -> Sequence[Booking]:
+        return self._many(
+            "bookings.list_active", schedule_query(resource_id, period_from, period_to)
+        )
+
+    def list_for_user(self, user_id: str) -> Sequence[Booking]:
+        return self._many("bookings.list_for_user", user_query(user_id))
+
+    def _many(self, name: str, query: Select[Any]) -> list[Booking]:
+        rows = current_context().db.run(name, lambda session: session.execute(query).all())
+        logger.info("%s: рядків %d", name, len(rows))
+        return [Booking(*row) for row in rows]
+
+    def _one(self, name: str, query: Select[Any]) -> Booking | None:
+        return next(iter(self._many(name, query)), None)

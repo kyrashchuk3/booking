@@ -1,11 +1,12 @@
 """Сценарії через HTTP. Однакові для статичних даних і для бази."""
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.helpers import add_resource, as_user, book, cancel
+from tests.helpers import DAY, add_resource, as_user, book, cancel
 
 
 def test_create_conflict_cancel_rebook(client: TestClient) -> None:
@@ -87,8 +88,29 @@ def test_deactivated_resource_keeps_bookings(client: TestClient) -> None:
     assert client.delete(url, headers=as_user("admin")).status_code == 204
     assert book(client, resource_id, 14, 15).status_code == 409
     assert client.get("/resources", headers=as_user("member")).json() == []
-    listed = client.get("/bookings", params={"resource_id": resource_id}, headers=as_user("guest"))
+    period = {"period_from": DAY.isoformat(), "period_to": (DAY + timedelta(days=1)).isoformat()}
+    params = {"resource_id": resource_id, **period}
+    listed = client.get("/bookings", params=params, headers=as_user("guest"))
     assert len(listed.json()) == 1
+
+
+def test_schedule_shows_only_requested_period(client: TestClient) -> None:
+    resource_id = add_resource(client).json()["id"]
+    book(client, resource_id, 10, 12)
+    book(client, resource_id, 12, 13)
+
+    def starts(period_from: int, period_to: int) -> list[str]:
+        params = {
+            "resource_id": resource_id,
+            "period_from": (DAY + timedelta(hours=period_from)).isoformat(),
+            "period_to": (DAY + timedelta(hours=period_to)).isoformat(),
+        }
+        reply = client.get("/bookings", params=params, headers=as_user("guest"))
+        return [item["starts_at"][11:13] for item in reply.json()]
+
+    assert starts(0, 24) == ["10", "12"]
+    assert starts(11, 12) == ["10"]  # почалося раніше, але ще триває
+    assert starts(13, 14) == []
 
 
 def test_my_bookings_have_resource_names(client: TestClient) -> None:

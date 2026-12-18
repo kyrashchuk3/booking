@@ -1,14 +1,22 @@
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header
+from booking_core import Booking, BookingService, BookingStatus
+from fastapi import APIRouter, Depends, Header, Request
 from pydantic import AwareDatetime, BaseModel, ConfigDict
 
-from booking_app.bookings import service
-from booking_app.bookings.models import Booking, BookingStatus
+from booking_app.core.context import current_actor
 from booking_app.users.dependencies import authenticate
 
 router = APIRouter(prefix="/bookings", tags=["bookings"], dependencies=[Depends(authenticate)])
+
+
+async def get_service(request: Request) -> BookingService:
+    service: BookingService = request.app.state.bookings
+    return service
+
+
+ServiceDep = Annotated[BookingService, Depends(get_service)]
 
 
 class BookingIn(BaseModel):
@@ -34,26 +42,35 @@ class MyBookingOut(BaseModel):
 
 
 @router.get("", response_model=list[BookingOut])
-def list_bookings(resource_id: str) -> Sequence[Booking]:
-    return service.list_for_resource(resource_id)
+def list_bookings(
+    service: ServiceDep,
+    resource_id: str,
+    period_from: AwareDatetime | None = None,
+    period_to: AwareDatetime | None = None,
+) -> Sequence[Booking]:
+    """Розклад ресурсу: без меж найближчі 7 днів, найбільше 31 день."""
+    return service.schedule(resource_id, period_from, period_to)
 
 
 @router.get("/mine")
-def list_my_bookings() -> list[MyBookingOut]:
+def list_my_bookings(service: ServiceDep) -> list[MyBookingOut]:
     return [
         MyBookingOut(booking=BookingOut.model_validate(booking), resource_name=name)
-        for booking, name in service.list_mine()
+        for booking, name in service.mine(current_actor())
     ]
 
 
 @router.post("", response_model=BookingOut, status_code=201)
 def create_booking(
+    service: ServiceDep,
     data: BookingIn,
     idempotency_key: Annotated[str | None, Header(min_length=8, max_length=64)] = None,
 ) -> Booking:
-    return service.create(data.resource_id, data.starts_at, data.ends_at, idempotency_key)
+    return service.create(
+        current_actor(), data.resource_id, data.starts_at, data.ends_at, idempotency_key
+    )
 
 
 @router.post("/{booking_id}/cancel", response_model=BookingOut)
-def cancel_booking(booking_id: str) -> Booking:
-    return service.cancel(booking_id)
+def cancel_booking(service: ServiceDep, booking_id: str) -> Booking:
+    return service.cancel(current_actor(), booking_id)

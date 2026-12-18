@@ -1,6 +1,6 @@
 from datetime import datetime
-from enum import StrEnum
 
+from booking_core import BookingStatus
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -8,12 +8,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from booking_app.core.orm import Base, text_enum
 
 
-class BookingStatus(StrEnum):
-    ACTIVE = "active"
-    CANCELLED = "cancelled"
-
-
-class Booking(Base):
+class BookingRow(Base):
     __tablename__ = "bookings"
     __table_args__ = (
         CheckConstraint("starts_at < ends_at", name="booking_period_valid"),

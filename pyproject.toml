@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
   "alembic>=1.14",
+  "booking-core",
   "fastapi>=0.115",
   "psycopg[binary]>=3.2",
   "sqlalchemy>=2.0",
@@ -30,28 +31,38 @@ dev = [
 requires = ["uv_build>=0.8,<1"]
 build-backend = "uv_build"
 
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+booking-core = { workspace = true }
+
 [tool.uv.build-backend]
 module-root = ""
 
 [tool.ruff]
 line-length = 100
 
+[tool.ruff.lint.isort]
+known-third-party = ["booking_core"]
+
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "ANN"]
 
 [tool.mypy]
 strict = true
-files = ["booking_app", "tests", "scripts"]
+files = ["booking_app", "packages/booking-core/src", "tests", "scripts"]
+mypy_path = "packages/booking-core/src"
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", "packages/booking-core/src"]
 testpaths = ["tests"]
 markers = ["smoke: перевірка без бази, яка запускається на кожен коміт"]
 addopts = "--strict-markers"
 
 # Межі модулів і рівнів. Порушення блокує коміт, див. standards/checks.md
 [tool.importlinter]
-root_package = "booking_app"
+root_packages = ["booking_app", "booking_core"]
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
@@ -70,11 +81,16 @@ layers = [
 name = "Сервіси не знають про HTTP"
 type = "forbidden"
 source_modules = [
-  "booking_app.bookings.service",
   "booking_app.resources.service",
   "booking_app.users.service",
 ]
 forbidden_modules = ["fastapi", "starlette"]
+
+[[tool.importlinter.contracts]]
+name = "Бібліотека не знає про реалізації"
+type = "forbidden"
+source_modules = ["booking_core"]
+forbidden_modules = ["booking_app", "sqlalchemy", "psycopg", "fastapi", "starlette", "pydantic"]
 
 [[tool.importlinter.contracts]]
 name = "SQL і транзакції лише в репозиторіях"
@@ -84,7 +100,6 @@ source_modules = [
   "booking_app.seed",
   "booking_app.middleware",
   "booking_app.bookings.router",
-  "booking_app.bookings.service",
   "booking_app.resources.router",
   "booking_app.resources.service",
   "booking_app.users.dependencies",

@@ -3,9 +3,10 @@
 uv run python scripts/dev.py db      піднімає локальну базу
 uv run python scripts/dev.py setup   база + міграції + демонстраційні користувачі
 uv run python scripts/dev.py test    база + усі тести + покриття гілок
-uv run python scripts/dev.py mutation   мутаційне тестування модуля bookings
+uv run python scripts/dev.py mutation   мутаційне тестування бібліотеки booking_core
 uv run python scripts/dev.py load       навантаження: p50/p95/p99, CPU, RAM
 uv run python scripts/dev.py profile    куди йде час CPU під навантаженням
+uv run python scripts/dev.py explain    плани ключових запитів до бази
 """
 
 import os
@@ -47,7 +48,15 @@ def setup() -> None:
 
 def test() -> None:
     start_database()
-    python("-m", "pytest", "-q", "--cov=booking_app", "--cov-branch", "--cov-fail-under=90")
+    python(
+        "-m",
+        "pytest",
+        "-q",
+        "--cov=booking_app",
+        "--cov=booking_core",
+        "--cov-branch",
+        "--cov-fail-under=90",
+    )
 
 
 def mutation() -> None:
@@ -76,6 +85,7 @@ COMMANDS = {
     "mutation": mutation,
     "load": measure,
     "profile": measure,
+    "explain": measure,
 }
 
 

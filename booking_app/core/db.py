@@ -42,8 +42,9 @@ class Database:
     def __init__(self, url: str) -> None:
         self.engine = create_engine(
             driver_url(url),
-            pool_size=5,
-            max_overflow=5,
+            # Без overflow: зайві з'єднання закривалися б і відкривалися на кожному запиті.
+            pool_size=10,
+            max_overflow=0,
             pool_timeout=5,
             pool_pre_ping=True,
             connect_args={

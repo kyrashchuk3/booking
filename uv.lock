@@ -6,6 +6,12 @@ resolution-markers = [
     "python_full_version < '3.15'",
 ]
 
+[manifest]
+members = [
+    "booking-app",
+    "booking-core",
+]
+
 [[package]]
 name = "aiohappyeyeballs"
 version = "2.7.1"
@@ -306,6 +312,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
+    { name = "booking-core" },
     { name = "fastapi" },
     { name = "psycopg", extra = ["binary"] },
     { name = "sqlalchemy" },
@@ -329,6 +336,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = ">=1.14" },
+    { name = "booking-core", editable = "packages/booking-core" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2" },
     { name = "sqlalchemy", specifier = ">=2.0" },
@@ -348,6 +356,11 @@ dev = [
     { name = "ruff", specifier = ">=0.8" },
     { name = "types-psutil", specifier = ">=6.1" },
 ]
+
+[[package]]
+name = "booking-core"
+version = "0.1.0"
+source = { editable = "packages/booking-core" }
 
 [[package]]
 name = "click"

@@ -24,7 +24,7 @@ QUICK = [
 SMOKE = [("smoke-тест", ["pytest", "-q", "-m", "smoke"])]
 FULL = [
     ("усі тести", [sys.executable, "scripts/dev.py", "test"]),
-    ("збірка", ["uv", "build", "--out-dir", "dist"]),
+    ("збірка", ["uv", "build", "--all-packages", "--out-dir", "dist"]),
 ]
 
 
@@ -32,6 +32,8 @@ def run(steps: list[tuple[str, list[str]]], folder: Path) -> int:
     # Git передає hook-ам свої GIT_* змінні; у тимчасовій копії вони зайві.
     env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
     env["PYTHONUTF8"] = "1"
+    # Інакше бібліотека імпортувалася б із робочої папки, а не з перевіреної копії.
+    env["PYTHONPATH"] = str(folder / "packages" / "booking-core" / "src")
     for name, command in steps:
         print(f"-> {name}", flush=True)
         if subprocess.run(command, cwd=folder, env=env).returncode != 0:

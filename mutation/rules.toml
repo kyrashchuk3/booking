@@ -1,6 +1,6 @@
 # Правила перевіряють лише unit-тести: швидко й без бази.
 [cosmic-ray]
-module-path = "booking_app/bookings/rules.py"
+module-path = "packages/booking-core/src/booking_core/rules.py"
 timeout = 60.0
 excluded-modules = []
 test-command = "python -m pytest -x -q tests/test_rules.py"

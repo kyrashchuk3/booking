@@ -1,0 +1,11 @@
+[project]
+name = "booking-core"
+version = "0.1.0"
+description = "Правила бронювання без бази, HTTP та фреймворків"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["uv_build>=0.8,<1"]
+build-backend = "uv_build"

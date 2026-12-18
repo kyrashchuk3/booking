@@ -1,6 +1,6 @@
 """Навантаження справжнього сервера на окремій базі з реалістичним обсягом даних.
 
-Запуск через scripts/dev.py: load, profile.
+Запуск через scripts/dev.py: load, profile, explain.
 """
 
 import asyncio
@@ -25,6 +25,7 @@ import httpx2
 import psutil
 from sqlalchemy import create_engine, make_url, text
 
+from booking_app.bookings.repository import schedule_query, user_query
 from booking_app.core.db import LOCAL_URL, driver_url
 from booking_app.maintenance import build_indexes
 from booking_app.migrate import migrate
@@ -297,6 +298,26 @@ def print_profile(raw: Path) -> None:
     print(f"\nПовний профіль: {raw}")
 
 
+def run_explain() -> None:
+    now = datetime.now(UTC)
+    queries = {
+        "розклад ресурсу за 7 днів": schedule_query("r7", now, now + timedelta(days=7)),
+        "мої бронювання": user_query("u7"),
+    }
+    with filled_database() as url:
+        engine = create_engine(url)
+        with engine.connect() as connection:
+            for table in ("users", "resources", "bookings"):
+                count = connection.scalar(text(f"SELECT count(*) FROM {table}"))
+                print(f"{table}: {count} рядків")
+            for name, query in queries.items():
+                compiled = query.compile(engine, compile_kwargs={"literal_binds": True})
+                print(f"\n{name}")
+                plan = connection.exec_driver_sql(f"EXPLAIN (ANALYZE, BUFFERS) {compiled}")
+                print("\n".join(row[0] for row in plan))
+        engine.dispose()
+
+
 if __name__ == "__main__":
     REPORTS.mkdir(exist_ok=True)
-    {"load": run_load, "profile": run_profile}[sys.argv[1]]()
+    {"load": run_load, "profile": run_profile, "explain": run_explain}[sys.argv[1]]()

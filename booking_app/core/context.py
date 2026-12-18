@@ -6,16 +6,10 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from booking_core import Actor
+
 if TYPE_CHECKING:
     from booking_app.core.db import Database
-
-
-@dataclass(frozen=True)
-class Actor:
-    """Хто виконує дію."""
-
-    id: str
-    is_admin: bool
 
 
 @dataclass
