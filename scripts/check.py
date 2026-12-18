@@ -23,7 +23,7 @@ QUICK = [
 ]
 SMOKE = [("smoke-тест", ["pytest", "-q", "-m", "smoke"])]
 FULL = [
-    ("усі тести", ["python", "scripts/dev.py", "test"]),
+    ("усі тести", [sys.executable, "scripts/dev.py", "test"]),
     ("збірка", ["uv", "build", "--out-dir", "dist"]),
 ]
 
