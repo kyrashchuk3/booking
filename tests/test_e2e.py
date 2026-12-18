@@ -52,7 +52,7 @@ def test_booking_survives_restart(url: str) -> None:
         created = client.post("/resources", json={"name": "A101"}, headers=as_user("admin"))
         body = {"resource_id": created.json()["id"], **period}
         first = client.post("/bookings", json=body, headers=retry)
-        assert first.status_code == 201
+        assert first.status_code == 202  # ніч за Києвом: заявка чекає на викладача
 
     with running_server(url) as client:
         mine = client.get("/bookings/mine", headers=as_user("member")).json()

@@ -50,7 +50,8 @@ def test_key_cannot_be_reused_for_another_request(client: TestClient) -> None:
     resource_id = add_resource(client).json()["id"]
     assert book(client, resource_id, 10, 12, key="retry-001").status_code == 201
     assert book(client, resource_id, 14, 15, key="retry-001").status_code == 409
-    assert book(client, resource_id, 14, 15, user="guest", key="retry-001").status_code == 201
+    # 14:00 UTC — після робочих годин за Києвом, тому заявка на розгляд
+    assert book(client, resource_id, 14, 15, user="guest", key="retry-001").status_code == 202
 
 
 def test_retry_succeeds_after_resource_deactivated(client: TestClient) -> None:
@@ -123,8 +124,10 @@ def test_my_bookings_have_resource_names(client: TestClient) -> None:
 
 def test_weekend_and_working_hours(client: TestClient) -> None:
     resource_id = add_resource(client).json()["id"]
-    assert book(client, resource_id, 10, 12).json()["status"] == "active"
-    assert book(client, resource_id, 14, 15).json()["status"] == "pending"  # 16:00+ за Києвом
+    active = book(client, resource_id, 10, 12)
+    assert (active.status_code, active.json()["status"]) == (201, "active")
+    pending = book(client, resource_id, 14, 15)  # 16:00+ за Києвом
+    assert (pending.status_code, pending.json()["status"]) == (202, "pending")
     assert book(client, resource_id, 14, 15, user="guest").status_code == 409
     saturday = book(client, resource_id, 24 * 2 + 10, 24 * 2 + 11)
     assert saturday.status_code == 422
