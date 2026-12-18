@@ -102,10 +102,20 @@ def server(url: str, log: Path) -> Iterator[tuple[str, psutil.Process]]:
                         break
                 except httpx2.ConnectError:
                     time.sleep(0.1)
-            yield base, psutil.Process(process.pid)
+            yield base, server_process(process.pid)
         finally:
             process.terminate()
             process.wait(timeout=15)
+
+
+def server_process(pid: int) -> psutil.Process:
+    """На Windows python.exe з .venv лише запускає справжній інтерпретатор дочірнім процесом.
+
+    Без цього CPU і RAM міряються для обгортки й виходять близькими до нуля.
+    """
+    launcher = psutil.Process(pid)
+    children = launcher.children(recursive=True)
+    return max(children, key=lambda child: child.memory_info().rss) if children else launcher
 
 
 def current_sha() -> str:
