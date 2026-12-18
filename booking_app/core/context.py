@@ -3,9 +3,11 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
-from booking_app.core.db import Database
+if TYPE_CHECKING:
+    from booking_app.core.db import Database
 
 
 @dataclass(frozen=True)
@@ -17,10 +19,19 @@ class Actor:
 
 
 @dataclass
+class QueryStats:
+    """Скільки запитів до бази зробив процес: так видно N+1 і час очікування."""
+
+    queries: int = 0
+    db_ms: float = 0.0
+
+
+@dataclass
 class Context:
     process_id: str
-    db: Database
+    db: "Database"
     actor: Actor | None = None
+    stats: QueryStats = field(default_factory=QueryStats)
 
 
 _current: ContextVar[Context | None] = ContextVar("booking_context", default=None)
@@ -53,3 +64,8 @@ def current_process_id() -> str:
     """Для логера: поза бізнес-процесом повертає риску, а не помилку."""
     context = _current.get()
     return "-" if context is None else context.process_id
+
+
+def current_stats() -> QueryStats | None:
+    context = _current.get()
+    return None if context is None else context.stats

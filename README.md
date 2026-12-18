@@ -7,6 +7,7 @@
 | Документ | Завдання |
 | --- | --- |
 | [DEFENSE-task1.md](DEFENSE-task1.md) | Завдання 1: фундамент |
+| [DEFENSE-task2.md](DEFENSE-task2.md) | Завдання 2: API та база |
 
 ## Документи
 
@@ -20,13 +21,16 @@
 
 ## Запуск
 
-Потрібен [uv](https://docs.astral.sh/uv/getting-started/installation/) і Git.
+Потрібні [uv](https://docs.astral.sh/uv/getting-started/installation/), Git і Docker.
 
 ```sh
 uv sync
 git config core.hooksPath .githooks
+uv run python scripts/dev.py setup
 uv run uvicorn booking_app.main:app --reload --no-access-log
 ```
+
+Локальна база працює на порту 55432, щоб не зачепити іншу.
 
 Документація API: <http://127.0.0.1:8000/docs>. У заголовку `X-User-Id` вкажіть `admin`, `member` або `guest`.
 
@@ -35,9 +39,10 @@ uv run uvicorn booking_app.main:app --reload --no-access-log
 | Команда | Що робить |
 | --- | --- |
 | `uv run python scripts/check.py` | Усі перевірки, як у git-hook |
+| `uv run python scripts/dev.py test` | База та всі тести однією командою |
 
 Команди однакові для Windows, macOS і Linux, тому окремого Makefile немає.
 
 ## Стек
 
-Python 3.12+, FastAPI, SQLAlchemy, uv, Ruff, mypy, pytest, import-linter.
+Python 3.12+, FastAPI, SQLAlchemy, PostgreSQL, Alembic, uv, Ruff, mypy, pytest, import-linter.

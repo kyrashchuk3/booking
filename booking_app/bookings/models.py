@@ -1,7 +1,8 @@
 from datetime import datetime
 from enum import StrEnum
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from booking_app.core.orm import Base, text_enum
@@ -16,6 +17,14 @@ class Booking(Base):
     __tablename__ = "bookings"
     __table_args__ = (
         CheckConstraint("starts_at < ends_at", name="booking_period_valid"),
+        # Накладку забороняє сама база, тому одночасні запити її не створять.
+        ExcludeConstraint(
+            ("resource_id", "="),
+            (text("tstzrange(starts_at, ends_at)"), "&&"),
+            where=text("status = 'active'"),
+            using="gist",
+            name="booking_no_overlap",
+        ),
         UniqueConstraint("user_id", "idempotency_key", name="booking_idempotency"),
     )
 

@@ -4,7 +4,13 @@ version = "0.1.0"
 description = "Бронювання спільних ресурсів без накладок у часі"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["fastapi>=0.115", "sqlalchemy>=2.0", "uvicorn>=0.30"]
+dependencies = [
+  "alembic>=1.14",
+  "fastapi>=0.115",
+  "psycopg[binary]>=3.2",
+  "sqlalchemy>=2.0",
+  "uvicorn>=0.30",
+]
 
 [dependency-groups]
 dev = ["httpx2", "import-linter>=2.1", "mypy>=1.13", "pytest>=8.3", "ruff>=0.8"]
@@ -29,7 +35,7 @@ files = ["booking_app", "tests", "scripts"]
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-markers = ["smoke: мінімальна перевірка, яка запускається на кожен коміт"]
+markers = ["smoke: перевірка без бази, яка запускається на кожен коміт"]
 addopts = "--strict-markers"
 
 # Межі модулів і рівнів. Порушення блокує коміт, див. standards/checks.md
@@ -41,7 +47,7 @@ include_external_packages = true
 name = "Залежності йдуть лише згори вниз"
 type = "layers"
 layers = [
-  "booking_app.main",
+  "booking_app.main | booking_app.seed",
   "booking_app.middleware",
   "booking_app.bookings",
   "booking_app.resources",
@@ -64,6 +70,7 @@ name = "SQL і транзакції лише в репозиторіях"
 type = "forbidden"
 source_modules = [
   "booking_app.main",
+  "booking_app.seed",
   "booking_app.middleware",
   "booking_app.bookings.router",
   "booking_app.bookings.service",

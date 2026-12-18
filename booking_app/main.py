@@ -7,22 +7,23 @@ from fastapi import FastAPI
 
 from booking_app.bookings.router import router as bookings_router
 from booking_app.core.context import Context, current_context, use_context
-from booking_app.core.db import Database
+from booking_app.core.db import Database, database_url
 from booking_app.core.logs import setup_logging
 from booking_app.middleware import ProcessMiddleware
 from booking_app.resources.router import router as resources_router
-from booking_app.users.service import ensure_demo_users
 
 
-def create_app() -> FastAPI:
+def create_app(url: str | None = None) -> FastAPI:
     setup_logging()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.db = Database()
-        with use_context(Context(process_id="startup", db=app.state.db)):
-            ensure_demo_users()
+        db = Database(url or database_url())
+        with use_context(Context(process_id="startup", db=db)):
+            db.check()  # база недоступна: краще впасти зараз, ніж на першому запиті
+        app.state.db = db
         yield
+        db.close()
 
     app = FastAPI(title="Booking", lifespan=lifespan)
     app.add_middleware(ProcessMiddleware)

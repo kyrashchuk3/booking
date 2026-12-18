@@ -62,4 +62,5 @@ def list_for_resource(resource_id: str) -> Sequence[Booking]:
 def list_mine() -> list[tuple[Booking, str]]:
     """Бронювання ініціатора разом із назвами ресурсів."""
     bookings = repository.list_for_user(current_actor().id)
-    return [(booking, resources.get_name(booking.resource_id)) for booking in bookings]
+    names = resources.get_names({booking.resource_id for booking in bookings})
+    return [(booking, names[booking.resource_id]) for booking in bookings]

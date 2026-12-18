@@ -17,7 +17,7 @@ def require_admin() -> None:
 
 
 def ensure_demo_users() -> None:
-    """Реєстрації ще немає, тому користувачі створюються на старті."""
+    """Реєстрації ще немає, тому користувачів додає окрема команда seed."""
     repository.add_missing(
         [
             User(id="admin", name="Адміністратор", role=Role.ADMIN),

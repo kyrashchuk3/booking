@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 from tests.helpers import add_resource, as_user, book, cancel
 
 
-@pytest.mark.smoke
 def test_create_conflict_cancel_rebook(client: TestClient) -> None:
     assert client.get("/health").status_code == 200
     resource_id = add_resource(client).json()["id"]

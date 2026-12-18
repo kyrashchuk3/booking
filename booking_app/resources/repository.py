@@ -1,6 +1,9 @@
 import logging
 from collections.abc import Sequence
 
+from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
+
 from booking_app.core.context import current_context
 from booking_app.resources.models import Resource
 
@@ -8,33 +11,42 @@ logger = logging.getLogger(__name__)
 
 
 def list_active() -> Sequence[Resource]:
-    rows: list[Resource] = list(current_context().db.tables["resources"].values())
-    found = sorted((row for row in rows if row.is_active), key=lambda row: row.name)
+    query = select(Resource).where(Resource.is_active).order_by(Resource.name)
+    found = current_context().db.run("resources.list_active", lambda s: s.scalars(query).all())
     logger.info("resources.list_active: рядків %d", len(found))
     return found
 
 
 def get(resource_id: str) -> Resource | None:
-    resource: Resource | None = current_context().db.tables["resources"].get(resource_id)
+    resource = current_context().db.run("resources.get", lambda s: s.get(Resource, resource_id))
     logger.info("resources.get: %s", "знайдено" if resource else "немає")
     return resource
 
 
+def get_many(resource_ids: set[str]) -> Sequence[Resource]:
+    query = select(Resource).where(Resource.id.in_(resource_ids))
+    found = current_context().db.run("resources.get_many", lambda s: s.scalars(query).all())
+    logger.info("resources.get_many: рядків %d", len(found))
+    return found
+
+
 def add_if_name_free(resource: Resource) -> bool:
-    db = current_context().db
-    with db.lock:
-        added = all(row.name != resource.name for row in db.tables["resources"].values())
-        if added:
-            db.tables["resources"][resource.id] = resource
-    logger.info("resources.add_if_name_free: %s", "додано" if added else "назва зайнята")
-    return added
+    try:
+        current_context().db.run("resources.add", lambda session: session.add(resource))
+    except IntegrityError:  # єдине обмеження, яке тут можна порушити, це унікальна назва
+        logger.info("resources.add_if_name_free: назва зайнята")
+        return False
+    logger.info("resources.add_if_name_free: додано")
+    return True
 
 
 def deactivate(resource_id: str) -> bool:
-    db = current_context().db
-    with db.lock:
-        resource = db.tables["resources"].get(resource_id)
-        if resource is not None:
-            resource.is_active = False
-    logger.info("resources.deactivate: %s", "змінено" if resource else "немає")
-    return resource is not None
+    query = (
+        update(Resource)
+        .where(Resource.id == resource_id)
+        .values(is_active=False)
+        .returning(Resource.id)
+    )
+    changed = current_context().db.run("resources.deactivate", lambda s: s.scalar(query))
+    logger.info("resources.deactivate: %s", "змінено" if changed else "немає")
+    return changed is not None

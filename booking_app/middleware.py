@@ -74,7 +74,8 @@ class ProcessMiddleware:
                 MutableHeaders(scope=message)[PROCESS_HEADER] = process_id
             await send(message)
 
-        with use_context(Context(process_id=process_id, db=scope["app"].state.db)):
+        context = Context(process_id=process_id, db=scope["app"].state.db)
+        with use_context(context):
             started = perf_counter()
             logger.info("запит %s %s", scope["method"], scope["path"])
             try:
@@ -85,4 +86,10 @@ class ProcessMiddleware:
                 await error_response(error, process_id)(scope, receive, send_with_id)
             finally:
                 duration = (perf_counter() - started) * 1000
-                logger.info("відповідь %s за %.1f мс", status, duration)
+                logger.info(
+                    "відповідь %s за %.1f мс, база %.1f мс, запитів %d",
+                    status,
+                    duration,
+                    context.stats.db_ms,
+                    context.stats.queries,
+                )

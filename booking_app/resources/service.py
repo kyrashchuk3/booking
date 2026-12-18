@@ -38,5 +38,6 @@ def ensure_bookable(resource_id: str) -> None:
         raise ConflictError("Ресурс виведено з користування")
 
 
-def get_name(resource_id: str) -> str:
-    return ensure_exists(resource_id).name
+def get_names(resource_ids: set[str]) -> dict[str, str]:
+    """Усі назви одним запитом, щоб список бронювань не робив запит на кожен рядок."""
+    return {resource.id: resource.name for resource in repository.get_many(resource_ids)}
