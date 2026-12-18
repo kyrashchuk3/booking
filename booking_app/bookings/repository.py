@@ -76,6 +76,11 @@ class SqlBookingStore:
         current_context().db.run("bookings.set_status", lambda session: session.execute(query))
         logger.info("bookings.set_status: %s", status)
 
+    def release_key(self, booking_id: str) -> None:
+        query = update(BookingRow).where(BookingRow.id == booking_id).values(idempotency_key=None)
+        current_context().db.run("bookings.release_key", lambda session: session.execute(query))
+        logger.info("bookings.release_key: ключ звільнено")
+
     def list_pending(self) -> Sequence[Booking]:
         query = (
             select(*COLUMNS)

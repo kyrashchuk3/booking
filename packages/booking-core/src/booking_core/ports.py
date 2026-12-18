@@ -24,6 +24,10 @@ class BookingStore(Protocol):
 
     def set_status(self, booking_id: str, status: BookingStatus) -> None: ...
 
+    def release_key(self, booking_id: str) -> None:
+        """Забирає в бронювання прострочений ключ, щоб його можна було використати знову."""
+        ...
+
     def list_active(
         self, resource_id: str, period_from: datetime, period_to: datetime
     ) -> Sequence[Booking]:

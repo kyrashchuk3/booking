@@ -166,3 +166,9 @@ def test_only_pending_can_be_reviewed(status: BookingStatus) -> None:
     else:
         with pytest.raises(BookingConflictError, match="не очікує"):
             rules.check_pending(item)
+
+
+def test_key_lifetime_is_24_hours() -> None:
+    saved = booking()  # створено в NOW
+    assert not rules.key_expired(saved, NOW + timedelta(hours=24))
+    assert rules.key_expired(saved, NOW + timedelta(hours=24) + TICK)

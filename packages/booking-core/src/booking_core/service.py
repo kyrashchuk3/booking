@@ -56,7 +56,9 @@ class BookingService:
         # або ресурс відтоді вивели з користування.
         if idempotency_key is not None:
             existing = self._store.find_by_key(actor.id, idempotency_key)
-            if existing is not None:
+            if existing is not None and rules.key_expired(existing, new.created_at):
+                self._store.release_key(existing.id)
+            elif existing is not None:
                 rules.check_same_request(existing, new)
                 return existing
 
