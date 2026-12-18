@@ -191,9 +191,9 @@ def test_mine_adds_resource_names(service: BookingService) -> None:
 
 def test_default_clock_and_ids() -> None:
     service = BookingService(MemoryStore(), Catalog(), Hours())
-    start = datetime.now(UTC) + HOUR
-    while start.weekday() >= 5:  # у вихідні бронювати не можна
-        start += timedelta(days=1)
+    # Найближчий понеділок опівдні: тест не залежить від того, коли його запускають.
+    today = datetime.now(UTC).replace(hour=12, minute=0, second=0, microsecond=0)
+    start = today + timedelta(days=7 - today.weekday())
     booking = service.create(OWNER, "a101", start, start + HOUR)
     assert datetime.now(UTC) - booking.created_at < timedelta(minutes=1)
     assert len(booking.id) == 36
