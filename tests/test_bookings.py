@@ -1,5 +1,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -84,3 +85,14 @@ def test_schema_lists_every_table() -> None:
     from booking_app.schema import MODELS
 
     assert {model.__tablename__ for model in MODELS} == set(Base.metadata.tables)
+
+
+def test_importing_app_does_not_touch_database(tmp_path: Path) -> None:
+    import os
+    import subprocess
+    import sys
+
+    # З невідомою базою підключення падає. Імпорт має пройти, бо база ще не потрібна.
+    env = os.environ | {"DATABASE_URL": "nosuchdb://nowhere"}
+    code = "import booking_app.main, booking_app.seed"
+    subprocess.run([sys.executable, "-c", code], cwd=tmp_path, env=env, check=True)

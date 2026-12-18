@@ -7,7 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from booking_app.bookings.router import router as bookings_router
-from booking_app.core.db import engine
+from booking_app.core.db import database_url, make_engine, make_session_factory
 from booking_app.core.errors import (
     ConflictError,
     DomainError,
@@ -27,9 +27,12 @@ STATUS_CODES: dict[type[DomainError], int] = {
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    engine = make_engine(database_url())
     create_schema(engine)
+    app.state.sessions = make_session_factory(engine)
     yield
+    engine.dispose()
 
 
 app = FastAPI(title="Booking", lifespan=lifespan)

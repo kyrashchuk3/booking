@@ -1,7 +1,6 @@
 """Підключення до SQLite і спільні типи колонок."""
 
 import os
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -47,10 +46,10 @@ def make_engine(url: str) -> Engine:
     return engine
 
 
-engine = make_engine(os.getenv("DATABASE_URL", "sqlite:///booking.db"))
-SessionFactory = sessionmaker(engine, expire_on_commit=False)
+def database_url() -> str:
+    """Читається під час старту, а не під час імпорту модуля."""
+    return os.getenv("DATABASE_URL", "sqlite:///booking.db")
 
 
-def get_session() -> Iterator[Session]:
-    with SessionFactory() as session:
-        yield session
+def make_session_factory(engine: Engine) -> sessionmaker[Session]:
+    return sessionmaker(engine, expire_on_commit=False)

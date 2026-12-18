@@ -5,7 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session, sessionmaker
 
-from booking_app.core.db import get_session, make_engine
+from booking_app.core.db import make_engine
+from booking_app.core.web import get_session
 from booking_app.main import app
 from booking_app.schema import create_schema
 from booking_app.users.models import Role
