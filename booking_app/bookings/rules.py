@@ -10,7 +10,7 @@ from booking_app.core.errors import ConflictError, ForbiddenError, InvalidInputE
 def check_period(starts_at: datetime, ends_at: datetime, now: datetime) -> None:
     if starts_at >= ends_at:
         raise InvalidInputError("Початок має бути раніше за кінець")
-    if starts_at < now:
+    if starts_at  <= now:
         raise InvalidInputError("Не можна бронювати час у минулому")
 
 
