@@ -1,0 +1,9 @@
+# Сервіс перевіряють інтеграційні тести з базою.
+[cosmic-ray]
+module-path = "booking_app/bookings/service.py"
+timeout = 120.0
+excluded-modules = []
+test-command = "python -m pytest -x -q tests/test_bookings.py"
+
+[cosmic-ray.distributor]
+name = "local"
