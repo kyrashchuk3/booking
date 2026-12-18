@@ -8,6 +8,7 @@
 | --- | --- |
 | [DEFENSE-task1.md](DEFENSE-task1.md) | Завдання 1: фундамент |
 | [DEFENSE-task2.md](DEFENSE-task2.md) | Завдання 2: API та база |
+| [DEFENSE-task3.md](DEFENSE-task3.md) | Завдання 3: тести |
 
 ## Документи
 
@@ -15,6 +16,7 @@
 | --- | --- |
 | [docs/architecture.md](docs/architecture.md) | Модулі, рівні, ER-діаграма |
 | [docs/api.md](docs/api.md) | Сценарії та помилки API |
+| [docs/testing.md](docs/testing.md) | Рівні тестів і мутаційний звіт |
 | [adr/](adr/) | Ключові рішення |
 | [standards/](standards/) | Стандарти проєкту |
 | [ai/](ai/) | Слід роботи з AI |
@@ -40,9 +42,10 @@ uv run uvicorn booking_app.main:app --reload --no-access-log
 | --- | --- |
 | `uv run python scripts/check.py` | Усі перевірки, як у git-hook |
 | `uv run python scripts/dev.py test` | База та всі тести однією командою |
+| `uv run python scripts/dev.py mutation` | Мутаційне тестування |
 
 Команди однакові для Windows, macOS і Linux, тому окремого Makefile немає.
 
 ## Стек
 
-Python 3.12+, FastAPI, SQLAlchemy, PostgreSQL, Alembic, uv, Ruff, mypy, pytest, import-linter.
+Python 3.12+, FastAPI, SQLAlchemy, PostgreSQL, Alembic, uv, Ruff, mypy, pytest, import-linter, cosmic-ray.

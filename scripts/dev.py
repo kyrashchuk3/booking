@@ -2,10 +2,12 @@
 
 uv run python scripts/dev.py db      піднімає локальну базу
 uv run python scripts/dev.py setup   база + міграції + демонстраційні користувачі
-uv run python scripts/dev.py test    база + усі тести
+uv run python scripts/dev.py test    база + усі тести + покриття гілок
+uv run python scripts/dev.py mutation   мутаційне тестування модуля bookings
 """
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -42,10 +44,24 @@ def setup() -> None:
 
 def test() -> None:
     start_database()
-    python("-m", "pytest", "-q")
+    python("-m", "pytest", "-q", "--cov=booking_app", "--cov-branch", "--cov-fail-under=90")
 
 
-COMMANDS = {"db": db, "setup": setup, "test": test}
+def mutation() -> None:
+    """Не переривайте: інструмент тимчасово змінює файли й повертає їх у кінці."""
+    start_database()
+    reports = ROOT / "reports"
+    shutil.rmtree(reports, ignore_errors=True)
+    reports.mkdir()
+    for name in ("rules", "service"):
+        config, session = f"mutation/{name}.toml", f"reports/{name}.sqlite"
+        run("cosmic-ray", "baseline", config)  # на червоних тестах звіт не має сенсу
+        run("cosmic-ray", "init", config, session)
+        run("cosmic-ray", "exec", config, session)
+        run("cr-report", session, "--surviving-only", "--show-diff")
+
+
+COMMANDS = {"db": db, "setup": setup, "test": test, "mutation": mutation}
 
 
 def main() -> None:
