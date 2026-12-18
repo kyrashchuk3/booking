@@ -45,9 +45,11 @@ uv run uvicorn booking_app.main:app --reload --no-access-log
 | `uv run python scripts/check.py` | Усі перевірки, як у git-hook |
 | `uv run python scripts/dev.py test` | База та всі тести однією командою |
 | `uv run python scripts/dev.py mutation` | Мутаційне тестування |
+| `uv run python scripts/dev.py load` | Навантаження: p50, p95, p99, CPU, RAM |
+| `uv run python scripts/dev.py profile` | Куди йде час CPU |
 
 Команди однакові для Windows, macOS і Linux, тому окремого Makefile немає.
 
 ## Стек
 
-Python 3.12+, FastAPI, SQLAlchemy, PostgreSQL, Alembic, uv, Ruff, mypy, pytest, import-linter, cosmic-ray.
+Python 3.12+, FastAPI, SQLAlchemy, PostgreSQL, Alembic, uv, Ruff, mypy, pytest, import-linter, cosmic-ray, py-spy.

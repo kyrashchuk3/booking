@@ -4,6 +4,8 @@ uv run python scripts/dev.py db      піднімає локальну базу
 uv run python scripts/dev.py setup   база + міграції + демонстраційні користувачі
 uv run python scripts/dev.py test    база + усі тести + покриття гілок
 uv run python scripts/dev.py mutation   мутаційне тестування модуля bookings
+uv run python scripts/dev.py load       навантаження: p50/p95/p99, CPU, RAM
+uv run python scripts/dev.py profile    куди йде час CPU під навантаженням
 """
 
 import os
@@ -62,7 +64,19 @@ def mutation() -> None:
         run("cr-report", session, "--surviving-only", "--show-diff")
 
 
-COMMANDS = {"db": db, "setup": setup, "test": test, "mutation": mutation}
+def measure() -> None:
+    start_database()
+    python("-m", "scripts.load", sys.argv[1])
+
+
+COMMANDS = {
+    "db": db,
+    "setup": setup,
+    "test": test,
+    "mutation": mutation,
+    "load": measure,
+    "profile": measure,
+}
 
 
 def main() -> None:
