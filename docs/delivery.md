@@ -21,6 +21,8 @@ flowchart LR
 | `tests` | Усі тести з тимчасовою базою |
 | `image` | Збирає образ, запускає з порожньою базою, звіряє `/version` |
 
+Усі 4 перевірки запускаються і в PR, і після мерджу в `main`. Після мерджу `commits` перевіряє коміти, що прийшли цим пушем, тому PR зливаємо через **Create a merge commit** (squash узяв би назву PR як повідомлення коміту).
+
 У CI немає секретів стейджу. Він працює лише з базою, яку сам створив і видалив.
 
 ## Заблокувати мердж
@@ -30,6 +32,7 @@ flowchart LR
 1. Target: `main`. Enforcement: **Active**. Bypass list: порожній.
 2. **Require a pull request before merging**.
 3. **Require status checks to pass**: `commits`, `quality`, `tests`, `image`. Вони з'являться у списку після першого прогону CI.
+   У **Show additional settings** увімкнути **Require branches to be up to date before merging**: інакше PR, перевірений на старому main, можна злити, хоча разом із новими змінами main він ще не перевірявся (розбіжність 2 з audit-task4.md, увімкнено 19.12).
 4. **Block force pushes**.
 
 ## Стейдж

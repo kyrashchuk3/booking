@@ -15,17 +15,23 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Запускається і в PR, і після мерджу в main, щоб Render деплоїв лише після всіх 4
+  # перевірок (розбіжність 3 з audit-task4.md). У PR діапазон — коміти гілки,
+  # після мерджу — коміти, що прийшли в main цим пушем.
   commits:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
-      - run: python3 scripts/check_commits.py "origin/$BASE..HEAD"
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: |
+          if [ "$RANGE" = pr ]; then R="$PR_RANGE"; else R="$PUSH_RANGE"; fi
+          python3 scripts/check_commits.py "$R"
         env:
-          BASE: ${{ github.base_ref }}
+          PR_RANGE: origin/${{ github.base_ref }}..HEAD
+          PUSH_RANGE: ${{ github.event.before }}..HEAD
+          RANGE: ${{ github.event_name == 'pull_request' && 'pr' || 'push' }}
 
   quality:
     runs-on: ubuntu-latest
