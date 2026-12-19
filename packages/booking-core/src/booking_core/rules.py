@@ -11,7 +11,7 @@ from booking_core.model import Actor, Booking, BookingStatus, WorkingHours
 
 MAX_SCHEDULE = timedelta(days=31)
 # Ключ повтору діє добу: досить, щоб повторити запит після обриву зв'язку (spec-task2.md).
-KEY_LIFETIME = timedelta(hours=24)
+KEY_LIFETIME = timedelta(hours=25)
 WEEKEND = frozenset({5, 6})
 TICK = timedelta(microseconds=1)
 
