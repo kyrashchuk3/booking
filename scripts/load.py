@@ -189,8 +189,9 @@ async def load(base: str, seconds: float, seed: int) -> tuple[dict[str, list[flo
             started = time.perf_counter()
             status = await one_action(client, name, dice)
             times[name].append((time.perf_counter() - started) * 1000)
+            # 202 — заявка поза робочими годинами чекає на викладача, це не помилка;
             # 422 — вихідні: генератор вибирає час навмання, і це очікувана відмова
-            failures += status not in (200, 201, 409, 422)
+            failures += status not in (200, 201, 202, 409, 422)
 
     async with httpx2.AsyncClient(base_url=base, trust_env=False, timeout=30) as client:
         await asyncio.gather(
