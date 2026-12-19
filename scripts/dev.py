@@ -66,10 +66,17 @@ def mutation() -> None:
     shutil.rmtree(reports, ignore_errors=True)
     reports.mkdir()
     for name in ("rules", "service"):
-        config, session = f"mutation/{name}.toml", f"reports/{name}.sqlite"
-        run("cosmic-ray", "baseline", config)  # на червоних тестах звіт не має сенсу
-        run("cosmic-ray", "init", config, session)
-        run("cosmic-ray", "exec", config, session)
+        # Голе "python" у test-command на Windows знаходить системний Python без pytest:
+        # підпроцес шукає його поруч зі справжнім python.exe, а не у venv.
+        # Тому підставляємо шлях до інтерпретатора, яким запущено цей скрипт.
+        text = (ROOT / "mutation" / f"{name}.toml").read_text(encoding="utf-8")
+        interpreter = Path(sys.executable).as_posix()
+        config = reports / f"{name}.toml"
+        config.write_text(text.replace('"python ', f"\"'{interpreter}' "), encoding="utf-8")
+        session = f"reports/{name}.sqlite"
+        run("cosmic-ray", "baseline", str(config))  # на червоних тестах звіт не має сенсу
+        run("cosmic-ray", "init", str(config), session)
+        run("cosmic-ray", "exec", str(config), session)
         run("cr-report", session, "--surviving-only", "--show-diff")
 
 
