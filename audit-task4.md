@@ -18,5 +18,6 @@
 ## Розбіжності, які я знайшов сам
 
 1. У SPEC написано, що стейдж доступний через інтернет, але коли я почав відкривати прийшлось чекати по рендер запустить сервіс
-2.
+2. У налаштуваннях GitHub вимкнено Require branches to be up to date before merging. просто Pr може пройти перевірки на старій мейн хоча в основній гілці вже були нові зміни
+   Виправлення: увімкнув у Rulesets «Require branches to be up to date before merging» (19.12), перевірено через API: `strict_required_status_checks_policy: true`.
 3.
