@@ -40,7 +40,7 @@ MIX = {"розклад ресурсу": 50, "мої бронювання": 25, "
 FILL = """
 INSERT INTO users SELECT 'u' || n, 'Користувач ' || n, 'member'
   FROM generate_series(0, :users - 1) n;
-INSERT INTO resources SELECT 'r' || n, 'Ресурс ' || n, true
+INSERT INTO resources SELECT 'r' || n, 'Ресурс ' || n, true, 30, '{}'
   FROM generate_series(0, :resources - 1) n;
 INSERT INTO bookings (id, resource_id, user_id, starts_at, ends_at, status, created_at)
   SELECT gen_random_uuid()::text, 'r' || r, 'u' || ((r * 7919 + s) % :users),

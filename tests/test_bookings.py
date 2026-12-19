@@ -182,3 +182,15 @@ def test_expired_key_creates_new_booking(client: TestClient, url: str) -> None:
     second = book(client, resource_id, 11, 12, key="retry-001")
     assert second.status_code == 201
     assert second.json()["id"] != first["id"]
+
+
+def test_room_has_capacity_and_features(client: TestClient) -> None:
+    """Розбіжність 1 з audit-task2.md: студент бачить місткість і характеристики."""
+    add_resource(client)
+    rooms = client.get("/resources", headers=as_user("member")).json()
+    assert rooms[0]["capacity"] == 30
+    assert rooms[0]["features"] == ["проєктор"]
+    without = client.post("/resources", json={"name": "Б-2"}, headers=as_user("admin"))
+    assert without.status_code == 422
+    zero = {"name": "Б-2", "capacity": 0}
+    assert client.post("/resources", json=zero, headers=as_user("admin")).status_code == 422

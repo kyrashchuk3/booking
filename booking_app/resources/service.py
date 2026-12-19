@@ -11,9 +11,11 @@ def list_active() -> Sequence[Resource]:
     return repository.list_active()
 
 
-def create(name: str) -> Resource:
+def create(name: str, capacity: int, features: list[str]) -> Resource:
     require_admin()
-    resource = Resource(id=str(uuid4()), name=name, is_active=True)
+    resource = Resource(
+        id=str(uuid4()), name=name, is_active=True, capacity=capacity, features=features
+    )
     if not repository.add_if_name_free(resource):
         raise ConflictError("Ресурс із такою назвою вже є")
     return resource

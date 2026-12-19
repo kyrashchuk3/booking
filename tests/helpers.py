@@ -15,7 +15,8 @@ def as_user(user: str) -> dict[str, str]:
 
 
 def add_resource(client: TestClient, user: str = "admin", name: str = "Проєктор") -> Response:
-    return client.post("/resources", json={"name": name}, headers=as_user(user))
+    body = {"name": name, "capacity": 30, "features": ["проєктор"]}
+    return client.post("/resources", json=body, headers=as_user(user))
 
 
 def book(
