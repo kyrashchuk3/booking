@@ -40,13 +40,13 @@ def add_if_name_free(resource: Resource) -> bool:
     return True
 
 
-def deactivate(resource_id: str) -> bool:
+def set_active(resource_id: str, active: bool) -> bool:
     query = (
         update(Resource)
         .where(Resource.id == resource_id)
-        .values(is_active=False)
+        .values(is_active=active)
         .returning(Resource.id)
     )
-    changed = current_context().db.run("resources.deactivate", lambda s: s.scalar(query))
-    logger.info("resources.deactivate: %s", "змінено" if changed else "немає")
+    changed = current_context().db.run("resources.set_active", lambda s: s.scalar(query))
+    logger.info("resources.set_active(%s): %s", active, "змінено" if changed else "немає")
     return changed is not None

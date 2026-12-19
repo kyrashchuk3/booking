@@ -39,3 +39,8 @@ def create_resource(data: ResourceIn) -> Resource:
 @router.delete("/{resource_id}", status_code=204)
 def deactivate_resource(resource_id: str) -> None:
     service.deactivate(resource_id)
+
+
+@router.post("/{resource_id}/activate", status_code=204)
+def activate_resource(resource_id: str) -> None:
+    service.activate(resource_id)

@@ -194,3 +194,16 @@ def test_room_has_capacity_and_features(client: TestClient) -> None:
     assert without.status_code == 422
     zero = {"name": "Б-2", "capacity": 0}
     assert client.post("/resources", json=zero, headers=as_user("admin")).status_code == 422
+
+
+def test_teacher_reopens_room(client: TestClient) -> None:
+    """Розбіжність 2 з audit-task2.md: закриту аудиторію можна знову відкрити."""
+    resource_id = add_resource(client).json()["id"]
+    url = f"/resources/{resource_id}"
+    client.delete(url, headers=as_user("admin"))
+    assert book(client, resource_id, 10, 11).status_code == 409
+    assert client.post(f"{url}/activate", headers=as_user("member")).status_code == 403
+    assert client.post(f"{url}/activate", headers=as_user("admin")).status_code == 204
+    assert book(client, resource_id, 10, 11).status_code == 201
+    missing = client.post("/resources/nope/activate", headers=as_user("admin"))
+    assert missing.status_code == 404

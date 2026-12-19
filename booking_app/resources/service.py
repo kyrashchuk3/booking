@@ -24,7 +24,14 @@ def create(name: str, capacity: int, features: list[str]) -> Resource:
 def deactivate(resource_id: str) -> None:
     """Наявні бронювання лишаються, нові створити вже не можна."""
     require_admin()
-    if not repository.deactivate(resource_id):
+    if not repository.set_active(resource_id, False):
+        raise NotFoundError("Ресурс не знайдено")
+
+
+def activate(resource_id: str) -> None:
+    """Викладач знову відкриває закриту аудиторію для бронювань."""
+    require_admin()
+    if not repository.set_active(resource_id, True):
         raise NotFoundError("Ресурс не знайдено")
 
 
