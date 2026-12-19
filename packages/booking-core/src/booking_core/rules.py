@@ -10,6 +10,8 @@ from booking_core.errors import (
 from booking_core.model import Actor, Booking, BookingStatus, WorkingHours
 
 MAX_SCHEDULE = timedelta(days=31)
+# Ключ повтору діє добу: досить, щоб повторити запит після обриву зв'язку (spec-task2.md).
+KEY_LIFETIME = timedelta(hours=24)
 WEEKEND = frozenset({5, 6})
 TICK = timedelta(microseconds=1)
 
@@ -75,3 +77,8 @@ def check_can_review(actor: Actor) -> None:
 def check_pending(booking: Booking) -> None:
     if booking.status != BookingStatus.PENDING:
         raise BookingConflictError("Ця заявка вже не очікує розгляду")
+
+
+def key_expired(saved: Booking, now: datetime) -> bool:
+    """Після 24 годин ключ неактивний, і з ним можна створити нове бронювання."""
+    return now - saved.created_at > KEY_LIFETIME

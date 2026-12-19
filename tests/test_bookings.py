@@ -168,3 +168,42 @@ def test_teacher_changes_working_hours(client: TestClient) -> None:
     assert client.put(url, json=weekend, headers=as_user("admin")).status_code == 422
     backwards = {"days": [3], "opens": "16:00:00", "closes": "10:00:00"}
     assert client.put(url, json=backwards, headers=as_user("admin")).status_code == 422
+
+
+def test_expired_key_creates_new_booking(client: TestClient, url: str) -> None:
+    from sqlalchemy import create_engine, text
+
+    resource_id = add_resource(client).json()["id"]
+    first = book(client, resource_id, 10, 11, key="retry-001").json()
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.execute(text("UPDATE bookings SET created_at = now() - interval '25 hours'"))
+    engine.dispose()
+    second = book(client, resource_id, 11, 12, key="retry-001")
+    assert second.status_code == 201
+    assert second.json()["id"] != first["id"]
+
+
+def test_room_has_capacity_and_features(client: TestClient) -> None:
+    """Розбіжність 1 з audit-task2.md: студент бачить місткість і характеристики."""
+    add_resource(client)
+    rooms = client.get("/resources", headers=as_user("member")).json()
+    assert rooms[0]["capacity"] == 30
+    assert rooms[0]["features"] == ["проєктор"]
+    without = client.post("/resources", json={"name": "Б-2"}, headers=as_user("admin"))
+    assert without.status_code == 422
+    zero = {"name": "Б-2", "capacity": 0}
+    assert client.post("/resources", json=zero, headers=as_user("admin")).status_code == 422
+
+
+def test_teacher_reopens_room(client: TestClient) -> None:
+    """Розбіжність 2 з audit-task2.md: закриту аудиторію можна знову відкрити."""
+    resource_id = add_resource(client).json()["id"]
+    url = f"/resources/{resource_id}"
+    client.delete(url, headers=as_user("admin"))
+    assert book(client, resource_id, 10, 11).status_code == 409
+    assert client.post(f"{url}/activate", headers=as_user("member")).status_code == 403
+    assert client.post(f"{url}/activate", headers=as_user("admin")).status_code == 204
+    assert book(client, resource_id, 10, 11).status_code == 201
+    missing = client.post("/resources/nope/activate", headers=as_user("admin"))
+    assert missing.status_code == 404

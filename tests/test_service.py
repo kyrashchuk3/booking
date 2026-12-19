@@ -66,6 +66,10 @@ class MemoryStore:
         self.writes += 1
         self.rows[booking_id] = replace(self.rows[booking_id], status=status)
 
+    def release_key(self, booking_id: str) -> None:
+        self.writes += 1
+        self.rows[booking_id] = replace(self.rows[booking_id], idempotency_key=None)
+
     def list_pending(self) -> Sequence[Booking]:
         return [b for b in self.rows.values() if b.status is BookingStatus.PENDING]
 
@@ -191,9 +195,9 @@ def test_mine_adds_resource_names(service: BookingService) -> None:
 
 def test_default_clock_and_ids() -> None:
     service = BookingService(MemoryStore(), Catalog(), Hours())
-    start = datetime.now(UTC) + HOUR
-    while start.weekday() >= 5:  # у вихідні бронювати не можна
-        start += timedelta(days=1)
+    # Найближчий понеділок опівдні: тест не залежить від того, коли його запускають.
+    today = datetime.now(UTC).replace(hour=12, minute=0, second=0, microsecond=0)
+    start = today + timedelta(days=7 - today.weekday())
     booking = service.create(OWNER, "a101", start, start + HOUR)
     assert datetime.now(UTC) - booking.created_at < timedelta(minutes=1)
     assert len(booking.id) == 36
@@ -239,3 +243,20 @@ def test_weekend_is_rejected(service: BookingService) -> None:
     saturday = NOW + timedelta(days=4)
     with pytest.raises(InvalidBookingError, match="вихідні"):
         service.create(OWNER, "a101", saturday, saturday + HOUR)
+
+
+def test_key_expires_after_24_hours(store: MemoryStore, hours: Hours) -> None:
+    clock = [NOW]
+    ids = (f"b{number}" for number in count(1))
+    service = BookingService(
+        store, Catalog(), hours, now=lambda: clock[0], new_id=lambda: next(ids)
+    )
+    first = service.create(OWNER, "a101", NOW + HOUR, NOW + 2 * HOUR, "key")
+    clock[0] = NOW + timedelta(hours=24)  # ще діє: повертається перше бронювання
+    assert service.create(OWNER, "a101", NOW + HOUR, NOW + 2 * HOUR, "key") == first
+    clock[0] = NOW + timedelta(hours=24, microseconds=1)
+    later = NOW + timedelta(days=1, hours=1)
+    second = service.create(OWNER, "a102", later, later + HOUR, "key")
+    assert second.id != first.id
+    assert store.rows[first.id].idempotency_key is None
+    assert store.rows[second.id].idempotency_key == "key"

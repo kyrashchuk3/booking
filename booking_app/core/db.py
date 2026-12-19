@@ -23,6 +23,9 @@ ATTEMPTS = 3
 # Серіалізація та взаємне блокування: база вже відкотила транзакцію, повтор безпечний.
 RETRYABLE = {"40001", "40P01"}
 
+# Текст зі spec-task2.md: тимчасова технічна проблема і пропозиція спробувати пізніше.
+UNAVAILABLE = "Тимчасова технічна проблема: база даних недоступна. Спробуйте пізніше."
+
 
 def database_url() -> str:
     return os.getenv("DATABASE_URL", LOCAL_URL)
@@ -72,7 +75,7 @@ class Database:
                 state = sqlstate(error) if isinstance(error, DBAPIError) else None
                 logger.warning("%s: збій бази, спроба %d, код %s", name, attempt, state)
                 if state not in RETRYABLE or attempt == ATTEMPTS:
-                    raise StorageUnavailableError("База даних тимчасово недоступна") from error
+                    raise StorageUnavailableError(UNAVAILABLE) from error
                 time.sleep(0.05 * attempt)
         raise AssertionError("недосяжно")
 

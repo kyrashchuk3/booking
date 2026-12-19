@@ -11,9 +11,11 @@ def list_active() -> Sequence[Resource]:
     return repository.list_active()
 
 
-def create(name: str) -> Resource:
+def create(name: str, capacity: int, features: list[str]) -> Resource:
     require_admin()
-    resource = Resource(id=str(uuid4()), name=name, is_active=True)
+    resource = Resource(
+        id=str(uuid4()), name=name, is_active=True, capacity=capacity, features=features
+    )
     if not repository.add_if_name_free(resource):
         raise ConflictError("Ресурс із такою назвою вже є")
     return resource
@@ -22,7 +24,14 @@ def create(name: str) -> Resource:
 def deactivate(resource_id: str) -> None:
     """Наявні бронювання лишаються, нові створити вже не можна."""
     require_admin()
-    if not repository.deactivate(resource_id):
+    if not repository.set_active(resource_id, False):
+        raise NotFoundError("Ресурс не знайдено")
+
+
+def activate(resource_id: str) -> None:
+    """Викладач знову відкриває закриту аудиторію для бронювань."""
+    require_admin()
+    if not repository.set_active(resource_id, True):
         raise NotFoundError("Ресурс не знайдено")
 
 
