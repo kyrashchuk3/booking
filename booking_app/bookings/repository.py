@@ -9,6 +9,7 @@ from typing import Any
 from booking_core import OCCUPYING, Booking, BookingStatus
 from sqlalchemy import Select, func, insert, select, update
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from booking_app.bookings.models import BookingRow
 from booking_app.core.context import current_context
@@ -48,8 +49,17 @@ class SqlBookingStore:
 
     def add_if_free(self, new: Booking) -> Booking | None:
         query = insert(BookingRow).values(**asdict(new))
+        # Одночасні вставки в одну аудиторію чекають одна одну по черзі. Без цього
+        # обмеження EXCLUDE дає взаємні блокування, і на повільній машині частина
+        # запитів не дочікується lock_timeout і отримує 503 замість 409.
+        lock = select(func.pg_advisory_xact_lock(func.hashtext(new.resource_id)))
+
+        def add(session: Session) -> None:
+            session.execute(lock)
+            session.execute(query)
+
         try:
-            current_context().db.run("bookings.add", lambda session: session.execute(query))
+            current_context().db.run("bookings.add", add)
         except IntegrityError as error:
             constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
             if constraint not in ("booking_no_overlap", "booking_idempotency"):
