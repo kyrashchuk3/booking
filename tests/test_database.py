@@ -11,7 +11,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from booking_app.core.db import Database
+from booking_app.core.db import UNAVAILABLE, Database
 from booking_app.core.errors import StorageUnavailableError
 from booking_app.core.orm import Base
 from booking_app.main import create_app
@@ -33,6 +33,8 @@ def test_database_failure_returns_503(client: TestClient) -> None:
     assert reply.status_code == 503
     assert reply.headers["Retry-After"] == "1"
     assert "localhost" not in reply.text
+    # Розбіжність 3 з audit-task2.md: користувач бачить, що спробувати треба пізніше.
+    assert reply.json()["detail"] == UNAVAILABLE
 
 
 def test_locked_row_returns_503_and_later_succeeds(client: TestClient, url: str) -> None:
