@@ -25,7 +25,7 @@ import httpx2
 import psutil
 from sqlalchemy import create_engine, make_url, text
 
-from booking_app.bookings.repository import schedule_query, user_query
+from booking_app.bookings.repository import pending_query, schedule_query, user_query
 from booking_app.core.db import LOCAL_URL, driver_url
 from booking_app.maintenance import build_indexes
 from booking_app.migrate import migrate
@@ -34,18 +34,29 @@ REPORTS = Path(__file__).resolve().parent.parent / "reports"
 USERS, RESOURCES, SLOTS = 2_000, 200, 1_000  # 200 тисяч бронювань
 WORKERS, WARMUP, DURATION, REPEATS = 10, 3, 15, 3
 
-# Частка кожної дії в типовій роботі сервісу.
-MIX = {"розклад ресурсу": 50, "мої бронювання": 25, "створення": 20, "список ресурсів": 5}
+# Частка кожної дії в типовій роботі сервісу. Частки обрав студент (ai/08-task5-rework.md):
+# основний користувач — викладач, студенти частіше дивляться, ніж бронюють.
+MIX = {
+    "розклад ресурсу": 10,
+    "мої бронювання": 15,
+    "створення": 25,
+    "список ресурсів": 10,
+    "заявки на розгляд": 35,
+    "підтвердити або відхилити": 5,
+}
+TEACHER = "teacher"
 
 FILL = """
 INSERT INTO users SELECT 'u' || n, 'Користувач ' || n, 'member'
   FROM generate_series(0, :users - 1) n;
+INSERT INTO users VALUES ('teacher', 'Викладач', 'admin');
 INSERT INTO resources SELECT 'r' || n, 'Ресурс ' || n, true, 30, '{}'
   FROM generate_series(0, :resources - 1) n;
 INSERT INTO bookings (id, resource_id, user_id, starts_at, ends_at, status, created_at)
   SELECT gen_random_uuid()::text, 'r' || r, 'u' || ((r * 7919 + s) % :users),
          day + s * interval '1 hour', day + (s + 1) * interval '1 hour',
-         CASE WHEN s % 10 = 0 THEN 'cancelled' ELSE 'active' END, now()
+         CASE WHEN s % 10 = 0 THEN 'cancelled' WHEN s % 100 = 5 THEN 'pending'
+              ELSE 'active' END, now()
   FROM generate_series(0, :resources - 1) r, generate_series(0, :slots - 1) s,
        (SELECT date_trunc('hour', now()) - interval '700 hours' AS day) base;
 """
@@ -124,10 +135,29 @@ def current_sha() -> str:
     return result.stdout.strip() or "local"
 
 
+def pending_ids(url: str) -> list[str]:
+    engine = create_engine(url)
+    with engine.connect() as connection:
+        rows = connection.execute(text("SELECT id FROM bookings WHERE status = 'pending'"))
+        ids = [row[0] for row in rows]
+    engine.dispose()
+    return ids
+
+
+PENDING: list[str] = []
+
+
 async def one_action(client: httpx2.AsyncClient, name: str, dice: random.Random) -> int:
     headers = {"X-User-Id": f"u{dice.randrange(USERS)}"}
     resource = f"r{dice.randrange(RESOURCES)}"
-    if name == "розклад ресурсу":
+    if name == "заявки на розгляд":
+        reply = await client.get("/bookings/pending", headers={"X-User-Id": TEACHER})
+    elif name == "підтвердити або відхилити":
+        # Заявку, яку вже розглянули, сервер чесно відхиляє з 409.
+        action = dice.choice(["approve", "reject"])
+        url = f"/bookings/{dice.choice(PENDING)}/{action}"
+        reply = await client.post(url, headers={"X-User-Id": TEACHER})
+    elif name == "розклад ресурсу":
         reply = await client.get("/bookings", params={"resource_id": resource}, headers=headers)
     elif name == "мої бронювання":
         reply = await client.get("/bookings/mine", headers=headers)
@@ -159,8 +189,9 @@ async def load(base: str, seconds: float, seed: int) -> tuple[dict[str, list[flo
             started = time.perf_counter()
             status = await one_action(client, name, dice)
             times[name].append((time.perf_counter() - started) * 1000)
+            # 202 — заявка поза робочими годинами чекає на викладача, це не помилка;
             # 422 — вихідні: генератор вибирає час навмання, і це очікувана відмова
-            failures += status not in (200, 201, 409, 422)
+            failures += status not in (200, 201, 202, 409, 422)
 
     async with httpx2.AsyncClient(base_url=base, trust_env=False, timeout=30) as client:
         await asyncio.gather(
@@ -187,6 +218,7 @@ def run_load() -> None:
     runs = []
     log = REPORTS / "server.log"
     with filled_database() as url, server(url, log) as (base, process):
+        PENDING[:] = pending_ids(url)
         version = httpx2.get(f"{base}/version", trust_env=False).json()["sha"]
         asyncio.run(load(base, WARMUP, seed=0))
         for repeat in range(1, REPEATS + 1):
@@ -251,6 +283,7 @@ def run_profile() -> None:
     raw = REPORTS / "profile.txt"
     py_spy = Path(sys.executable).with_name("py-spy.exe" if os.name == "nt" else "py-spy")
     with filled_database() as url, server(url, REPORTS / "server.log") as (base, process):
+        PENDING[:] = pending_ids(url)
         asyncio.run(load(base, WARMUP, seed=0))
         command = [
             str(py_spy),
@@ -304,6 +337,7 @@ def run_explain() -> None:
     queries = {
         "розклад ресурсу за 7 днів": schedule_query("r7", now, now + timedelta(days=7)),
         "мої бронювання": user_query("u7"),
+        "заявки на розгляд": pending_query(),
     }
     with filled_database() as url:
         engine = create_engine(url)

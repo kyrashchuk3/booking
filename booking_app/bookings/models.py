@@ -26,6 +26,11 @@ class BookingRow(Base):
             "starts_at",
             postgresql_where=text("status = 'active'"),
         ),
+        Index(
+            "ix_bookings_pending",
+            "starts_at",
+            postgresql_where=text("status = 'pending'"),
+        ),
         UniqueConstraint("user_id", "idempotency_key", name="booking_idempotency"),
     )
 

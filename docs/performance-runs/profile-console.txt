@@ -1,0 +1,16 @@
+$ docker compose up --detach --wait db
+uv :  Container booking-db-1 Running 
+At line:1 char:1
++ uv run python scripts/dev.py profile 2>&1 | Tee-Object -FilePath prof ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container booking-db-1 Running :String) [], RemoteExcept 
+   ion
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container booking-db-1 Waiting 
+ Container booking-db-1 Healthy 
+$ C:\Users\mykol\Downloads\booking-app\booking\.venv\Scripts\python.exe -m scripts.load profile
+py-spy> Sampling process 100 times a second for 15 seconds. Press Control-C to exit.
+
+py-spy> Wrote raw flamegraph data to 'C:\Users\mykol\Downloads\booking-app\booking\reports\profile.txt'. Samples: 1419 Errors: 0
+py-spy> You can use the flamegraph.pl script from https://github.com/brendangregg/flamegraph to generate a SVG

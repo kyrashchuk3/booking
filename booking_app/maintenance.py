@@ -22,6 +22,12 @@ INDEXES = {
         "CREATE INDEX CONCURRENTLY ix_bookings_schedule"
         " ON bookings (resource_id, starts_at) WHERE status = 'active'"
     ),
+    # Заявки на розгляд викладача: без індексу база перебирала всю таблицю (Seq Scan).
+    # Частковий індекс містить лише заявки, що чекають, і вже впорядкований за часом.
+    "ix_bookings_pending": (
+        "CREATE INDEX CONCURRENTLY ix_bookings_pending"
+        " ON bookings (starts_at) WHERE status = 'pending'"
+    ),
 }
 
 IS_VALID = text("SELECT indisvalid FROM pg_index WHERE indexrelid = to_regclass(:name)")

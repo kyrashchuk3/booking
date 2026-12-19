@@ -37,6 +37,14 @@ def user_query(user_id: str) -> Select[Any]:
     return select(*COLUMNS).where(BookingRow.user_id == user_id).order_by(BookingRow.starts_at)
 
 
+def pending_query() -> Select[Any]:
+    return (
+        select(*COLUMNS)
+        .where(BookingRow.status == BookingStatus.PENDING)
+        .order_by(BookingRow.starts_at)
+    )
+
+
 class SqlBookingStore:
     def get(self, booking_id: str) -> Booking | None:
         return self._one("bookings.get", select(*COLUMNS).where(BookingRow.id == booking_id))
@@ -92,12 +100,7 @@ class SqlBookingStore:
         logger.info("bookings.release_key: ключ звільнено")
 
     def list_pending(self) -> Sequence[Booking]:
-        query = (
-            select(*COLUMNS)
-            .where(BookingRow.status == BookingStatus.PENDING)
-            .order_by(BookingRow.starts_at)
-        )
-        return self._many("bookings.list_pending", query)
+        return self._many("bookings.list_pending", pending_query())
 
     def list_active(
         self, resource_id: str, period_from: datetime, period_to: datetime

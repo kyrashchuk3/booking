@@ -1,0 +1,9 @@
+
+| Куди йде час CPU | Частка |
+| --- | --- |
+| SQLAlchemy і драйвер | 46% |
+| перевірка та JSON (pydantic, FastAPI) | 40% |
+| сервер і маршрути (uvicorn, Starlette) | 11% |
+| інше | 3% |
+
+Повний профіль: reports/profile.txt
