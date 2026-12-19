@@ -172,3 +172,10 @@ def test_key_lifetime_is_24_hours() -> None:
     saved = booking()  # створено в NOW
     assert not rules.key_expired(saved, NOW + timedelta(hours=24))
     assert rules.key_expired(saved, NOW + timedelta(hours=24) + TICK)
+
+
+@pytest.mark.parametrize("hours", [1, 23])
+def test_young_key_is_still_valid(hours: int) -> None:
+    """Мутант `>` → `!=` у key_expired вижив: молодший за 24 год ключ ніхто не перевіряв."""
+    saved = booking()  # створено в NOW
+    assert not rules.key_expired(saved, NOW + timedelta(hours=hours))

@@ -1,0 +1,618 @@
+$ docker compose up --detach --wait db
+uv :  Container booking-db-1 Running 
+At line:1 char:1
++ uv run python scripts/dev.py mutation 2>&1 | Tee-Object -FilePath mut ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container booking-db-1 Running :String) [], RemoteExcept 
+   ion
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container booking-db-1 Waiting 
+ Container booking-db-1 Healthy 
+$ cosmic-ray baseline C:\Users\mykol\Downloads\booking-app\booking\reports\rules.toml
+$ cosmic-ray init C:\Users\mykol\Downloads\booking-app\booking\reports\rules.toml reports/rules.sqlite
+$ cosmic-ray exec C:\Users\mykol\Downloads\booking-app\booking\reports\rules.toml reports/rules.sqlite
+$ cr-report reports/rules.sqlite --surviving-only --show-diff
+[job-id] 05747b01d68342cd8922ae218c1dc8b1
+packages\booking-core\src\booking_core\rules.py core/ReplaceComparisonOperator_NotEq_IsNot 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\rules.py
++++ b/packages\booking-core\src\booking_core\rules.py
+@@ -75,7 +75,7 @@
+ 
+ 
+ def check_pending(booking: Booking) -> None:
+-    if booking.status != BookingStatus.PENDING:
++    if booking.status is not BookingStatus.PENDING:
+         raise BookingConflictError("╓  чр тър тцх эх юў│ъє║ Ёючуы фє")
+ 
+ 
+============
+[job-id] a1d62d8c4836425b98690895e0fbf44e
+packages\booking-core\src\booking_core\rules.py core/ReplaceComparisonOperator_Gt_NotEq 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\rules.py
++++ b/packages\booking-core\src\booking_core\rules.py
+@@ -81,5 +81,5 @@
+ 
+ def key_expired(saved: Booking, now: datetime) -> bool:
+     """╧│ёы  24 уюфшэ ъы■ў эхръЄштэшщ, │ ч эшь ьюцэр ёЄтюЁшЄш эютх сЁюэ■трээ ."""
+-    return now - saved.created_at > KEY_LIFETIME
++    return now - saved.created_at != KEY_LIFETIME
+ 
+============
+total jobs: 163
+complete: 163 (100.00%)
+surviving mutants: 2 (1.23%)
+$ cosmic-ray baseline C:\Users\mykol\Downloads\booking-app\booking\reports\service.toml
+$ cosmic-ray init C:\Users\mykol\Downloads\booking-app\booking\reports\service.toml reports/service.sqlite
+$ cosmic-ray exec C:\Users\mykol\Downloads\booking-app\booking\reports\service.toml reports/service.sqlite
+$ cr-report reports/service.sqlite --surviving-only --show-diff
+[job-id] 255e4832f07c42d9976102c54df5639d
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Add 0
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -40,7 +40,7 @@
+         resource_id: str,
+         starts_at: datetime,
+         ends_at: datetime,
+-        idempotency_key: str | None = None,
++        idempotency_key: str + None = None,
+     ) -> Booking:
+         new = Booking(
+             id=self._new_id(),
+============
+[job-id] c264aa3731024af39cc52c44118d8361
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Add 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -106,7 +106,7 @@
+     def schedule(
+         self,
+         resource_id: str,
+-        period_from: datetime | None = None,
++        period_from: datetime + None = None,
+         period_to: datetime | None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+============
+[job-id] 069eb6f308cc4ba0ab7f535a9abe4203
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Add 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -107,7 +107,7 @@
+         self,
+         resource_id: str,
+         period_from: datetime | None = None,
+-        period_to: datetime | None = None,
++        period_to: datetime + None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+         period_from = self._now() if period_from is None else period_from
+============
+[job-id] 45c7201a744247fb818c91d78d9dbe96
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Sub 0
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -40,7 +40,7 @@
+         resource_id: str,
+         starts_at: datetime,
+         ends_at: datetime,
+-        idempotency_key: str | None = None,
++        idempotency_key: str - None = None,
+     ) -> Booking:
+         new = Booking(
+             id=self._new_id(),
+============
+[job-id] a8784fbbd8d348f38d60c9663fef6beb
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Sub 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -106,7 +106,7 @@
+     def schedule(
+         self,
+         resource_id: str,
+-        period_from: datetime | None = None,
++        period_from: datetime - None = None,
+         period_to: datetime | None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+============
+[job-id] 9713389397854efd8d56b33cfdab954b
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Sub 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -107,7 +107,7 @@
+         self,
+         resource_id: str,
+         period_from: datetime | None = None,
+-        period_to: datetime | None = None,
++        period_to: datetime - None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+         period_from = self._now() if period_from is None else period_from
+============
+[job-id] 6fb1f7cd7594498e9d347f6ad10274c1
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Mul 0
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -40,7 +40,7 @@
+         resource_id: str,
+         starts_at: datetime,
+         ends_at: datetime,
+-        idempotency_key: str | None = None,
++        idempotency_key: str * None = None,
+     ) -> Booking:
+         new = Booking(
+             id=self._new_id(),
+============
+[job-id] bc0ac2d0ad5442adac845284981ed8ed
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Mul 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -106,7 +106,7 @@
+     def schedule(
+         self,
+         resource_id: str,
+-        period_from: datetime | None = None,
++        period_from: datetime * None = None,
+         period_to: datetime | None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+============
+[job-id] 30a064c7487f4c4695cbb072be53e61d
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Mul 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -107,7 +107,7 @@
+         self,
+         resource_id: str,
+         period_from: datetime | None = None,
+-        period_to: datetime | None = None,
++        period_to: datetime * None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+         period_from = self._now() if period_from is None else period_from
+============
+[job-id] d1aa377a314c4476a0f5de4798d675c0
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Div 0
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -40,7 +40,7 @@
+         resource_id: str,
+         starts_at: datetime,
+         ends_at: datetime,
+-        idempotency_key: str | None = None,
++        idempotency_key: str / None = None,
+     ) -> Booking:
+         new = Booking(
+             id=self._new_id(),
+============
+[job-id] 0912d2bef3c94a0da8db4ba1a56a062f
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Div 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -106,7 +106,7 @@
+     def schedule(
+         self,
+         resource_id: str,
+-        period_from: datetime | None = None,
++        period_from: datetime / None = None,
+         period_to: datetime | None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+============
+[job-id] c167c94a4857425488fe6c8f09549bac
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Div 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -107,7 +107,7 @@
+         self,
+         resource_id: str,
+         period_from: datetime | None = None,
+-        period_to: datetime | None = None,
++        period_to: datetime / None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+         period_from = self._now() if period_from is None else period_from
+============
+[job-id] 86b9e4cbe99b4252873577c722df7634
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_FloorDiv 0
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -40,7 +40,7 @@
+         resource_id: str,
+         starts_at: datetime,
+         ends_at: datetime,
+-        idempotency_key: str | None = None,
++        idempotency_key: str // None = None,
+     ) -> Booking:
+         new = Booking(
+             id=self._new_id(),
+============
+[job-id] c52cb80440b34f09a9c00a544fbcd13a
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_FloorDiv 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -106,7 +106,7 @@
+     def schedule(
+         self,
+         resource_id: str,
+-        period_from: datetime | None = None,
++        period_from: datetime // None = None,
+         period_to: datetime | None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+============
+[job-id] 901f399b06744c03a73529ece5205789
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_FloorDiv 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -107,7 +107,7 @@
+         self,
+         resource_id: str,
+         period_from: datetime | None = None,
+-        period_to: datetime | None = None,
++        period_to: datetime // None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+         period_from = self._now() if period_from is None else period_from
+============
+[job-id] 4f53a7c2ffa144d09e1af6d0b74ad762
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Mod 0
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -40,7 +40,7 @@
+         resource_id: str,
+         starts_at: datetime,
+         ends_at: datetime,
+-        idempotency_key: str | None = None,
++        idempotency_key: str % None = None,
+     ) -> Booking:
+         new = Booking(
+             id=self._new_id(),
+============
+[job-id] c1b50782491a400181dfc3ff281cfadd
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Mod 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -106,7 +106,7 @@
+     def schedule(
+         self,
+         resource_id: str,
+-        period_from: datetime | None = None,
++        period_from: datetime % None = None,
+         period_to: datetime | None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+============
+[job-id] 965f9a2c8d614decb1d53cdaba04ed3e
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Mod 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -107,7 +107,7 @@
+         self,
+         resource_id: str,
+         period_from: datetime | None = None,
+-        period_to: datetime | None = None,
++        period_to: datetime % None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+         period_from = self._now() if period_from is None else period_from
+============
+[job-id] 0535ae6b85194fcca0a34924bceace92
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Pow 0
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -40,7 +40,7 @@
+         resource_id: str,
+         starts_at: datetime,
+         ends_at: datetime,
+-        idempotency_key: str | None = None,
++        idempotency_key: str ** None = None,
+     ) -> Booking:
+         new = Booking(
+             id=self._new_id(),
+============
+[job-id] fa44387b7c4d4ac1a29e8903142d1850
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Pow 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -106,7 +106,7 @@
+     def schedule(
+         self,
+         resource_id: str,
+-        period_from: datetime | None = None,
++        period_from: datetime ** None = None,
+         period_to: datetime | None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+============
+[job-id] 7a68c82dc6334d7a9373e3e38599de38
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_Pow 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -107,7 +107,7 @@
+         self,
+         resource_id: str,
+         period_from: datetime | None = None,
+-        period_to: datetime | None = None,
++        period_to: datetime ** None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+         period_from = self._now() if period_from is None else period_from
+============
+[job-id] 49cf9e47025a4d888dac73ee82b27123
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_RShift 0
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -40,7 +40,7 @@
+         resource_id: str,
+         starts_at: datetime,
+         ends_at: datetime,
+-        idempotency_key: str | None = None,
++        idempotency_key: str >> None = None,
+     ) -> Booking:
+         new = Booking(
+             id=self._new_id(),
+============
+[job-id] acda35380f1e4415b0699f9490af7d18
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_RShift 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -106,7 +106,7 @@
+     def schedule(
+         self,
+         resource_id: str,
+-        period_from: datetime | None = None,
++        period_from: datetime >> None = None,
+         period_to: datetime | None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+============
+[job-id] 0c1a94b50c2b43b6b7e4435a5ac90e32
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_RShift 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -107,7 +107,7 @@
+         self,
+         resource_id: str,
+         period_from: datetime | None = None,
+-        period_to: datetime | None = None,
++        period_to: datetime >> None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+         period_from = self._now() if period_from is None else period_from
+============
+[job-id] cc79e831ded24680b3ada6b12134f151
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_LShift 0
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -40,7 +40,7 @@
+         resource_id: str,
+         starts_at: datetime,
+         ends_at: datetime,
+-        idempotency_key: str | None = None,
++        idempotency_key: str << None = None,
+     ) -> Booking:
+         new = Booking(
+             id=self._new_id(),
+============
+[job-id] 5d8b64829aea4013a37287a43b9dcd0f
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_LShift 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -106,7 +106,7 @@
+     def schedule(
+         self,
+         resource_id: str,
+-        period_from: datetime | None = None,
++        period_from: datetime << None = None,
+         period_to: datetime | None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+============
+[job-id] 7397cc884ff84cde80564448add71eec
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_LShift 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -107,7 +107,7 @@
+         self,
+         resource_id: str,
+         period_from: datetime | None = None,
+-        period_to: datetime | None = None,
++        period_to: datetime << None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+         period_from = self._now() if period_from is None else period_from
+============
+[job-id] 430449ec19654f0b89784560afd9d4ed
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_BitAnd 0
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -40,7 +40,7 @@
+         resource_id: str,
+         starts_at: datetime,
+         ends_at: datetime,
+-        idempotency_key: str | None = None,
++        idempotency_key: str & None = None,
+     ) -> Booking:
+         new = Booking(
+             id=self._new_id(),
+============
+[job-id] 3f3037f06f68480ca6e175649070117b
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_BitAnd 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -106,7 +106,7 @@
+     def schedule(
+         self,
+         resource_id: str,
+-        period_from: datetime | None = None,
++        period_from: datetime & None = None,
+         period_to: datetime | None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+============
+[job-id] ced083989912433ca2ce62d4a50ceb58
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_BitAnd 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -107,7 +107,7 @@
+         self,
+         resource_id: str,
+         period_from: datetime | None = None,
+-        period_to: datetime | None = None,
++        period_to: datetime & None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+         period_from = self._now() if period_from is None else period_from
+============
+[job-id] f5fb4f7c8fa2422eaa32090171358b6d
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_BitXor 0
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -40,7 +40,7 @@
+         resource_id: str,
+         starts_at: datetime,
+         ends_at: datetime,
+-        idempotency_key: str | None = None,
++        idempotency_key: str ^ None = None,
+     ) -> Booking:
+         new = Booking(
+             id=self._new_id(),
+============
+[job-id] 280160c182a34f799374238c870d9710
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_BitXor 1
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -106,7 +106,7 @@
+     def schedule(
+         self,
+         resource_id: str,
+-        period_from: datetime | None = None,
++        period_from: datetime ^ None = None,
+         period_to: datetime | None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+============
+[job-id] 707f6cc903884c4eb255ce518983bda0
+packages\booking-core\src\booking_core\service.py core/ReplaceBinaryOperator_BitOr_BitXor 2
+worker outcome: WorkerOutcome.NORMAL, test outcome: TestOutcome.SURVIVED
+=== DIFF ===
+--- mutation diff ---
+--- a/packages\booking-core\src\booking_core\service.py
++++ b/packages\booking-core\src\booking_core\service.py
+@@ -107,7 +107,7 @@
+         self,
+         resource_id: str,
+         period_from: datetime | None = None,
+-        period_to: datetime | None = None,
++        period_to: datetime ^ None = None,
+     ) -> Sequence[Booking]:
+         """╨ючъырф ЁхёєЁёє. ┴хч ьхц: эрщсышцў│ 7 фэ│т т│ф яюЄюўэюую ўрёє."""
+         period_from = self._now() if period_from is None else period_from
+============
+total jobs: 63
+complete: 63 (100.00%)
+surviving mutants: 33 (52.38%)
