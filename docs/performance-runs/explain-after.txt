@@ -1,0 +1,61 @@
+$ docker compose up --detach --wait db
+uv :  Container booking-db-1 Running 
+At line:1 char:1
++ uv run python scripts/dev.py explain 2>&1 | Tee-Object -FilePath expl ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ( Container booking-db-1 Running :String) [], RemoteExcept 
+   ion
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+ Container booking-db-1 Waiting 
+ Container booking-db-1 Healthy 
+$ C:\Users\mykol\Downloads\booking-app\booking\.venv\Scripts\python.exe -m scripts.load explain
+users: 2001 Ё фъ│т
+resources: 200 Ё фъ│т
+bookings: 200000 Ё фъ│т
+
+Ёючъырф ЁхёєЁёє чр 7 фэ│т
+Sort  (cost=39.13..39.15 rows=9 width=109) (actual time=0.166..0.171 rows=152 loops=1)
+  Sort Key: starts_at
+  Sort Method: quicksort  Memory: 39kB
+  Buffers: shared hit=13
+  ->  Bitmap Heap Scan on bookings  (cost=4.37..38.99 rows=9 width=109) (actual time=0.113..0.123 rows=152 loops=1)
+        Recheck Cond: (((resource_id)::text = 'r7'::text) AND (tstzrange(starts_at, ends_at) && '["2026-12-19 04:46:42.494623+00","2026-12-26 04:46:42.494623+00")'::tstzrange) AND ((status)::text = ANY ('{active,pending}'::text[])))
+        Heap Blocks: exact=3
+        Buffers: shared hit=10
+        ->  Bitmap Index Scan on booking_no_overlap  (cost=0.00..4.37 rows=9 width=0) (actual time=0.102..0.102 rows=152 loops=1)
+              Index Cond: (((resource_id)::text = 'r7'::text) AND (tstzrange(starts_at, ends_at) && '["2026-12-19 04:46:42.494623+00","2026-12-26 04:46:42.494623+00")'::tstzrange))
+              Buffers: shared hit=7
+Planning:
+  Buffers: shared hit=105
+Planning Time: 0.772 ms
+Execution Time: 0.660 ms
+
+ью┐ сЁюэ■трээ 
+Sort  (cost=542.06..542.48 rows=167 width=109) (actual time=0.473..0.477 rows=102 loops=1)
+  Sort Key: starts_at
+  Sort Method: quicksort  Memory: 34kB
+  Buffers: shared hit=104
+  ->  Bitmap Heap Scan on bookings  (cost=5.59..535.90 rows=167 width=109) (actual time=0.029..0.450 rows=102 loops=1)
+        Recheck Cond: ((user_id)::text = 'u7'::text)
+        Heap Blocks: exact=102
+        Buffers: shared hit=104
+        ->  Bitmap Index Scan on booking_idempotency  (cost=0.00..5.55 rows=167 width=0) (actual time=0.017..0.017 rows=102 loops=1)
+              Index Cond: ((user_id)::text = 'u7'::text)
+              Buffers: shared hit=2
+Planning Time: 0.076 ms
+Execution Time: 0.511 ms
+
+чр тъш эр Ёючуы ф
+Sort  (cost=2817.26..2822.63 rows=2147 width=109) (actual time=4.033..4.122 rows=2000 loops=1)
+  Sort Key: starts_at
+  Sort Method: quicksort  Memory: 236kB
+  Buffers: shared hit=2003
+  ->  Bitmap Heap Scan on bookings  (cost=27.55..2698.44 rows=2147 width=109) (actual time=0.493..3.692 rows=2000 loops=1)
+        Recheck Cond: ((status)::text = 'pending'::text)
+        Heap Blocks: exact=2000
+        Buffers: shared hit=2003
+        ->  Bitmap Index Scan on ix_bookings_pending  (cost=0.00..27.02 rows=2147 width=0) (actual time=0.307..0.307 rows=2000 loops=1)
+              Buffers: shared hit=3
+Planning Time: 0.069 ms
+Execution Time: 4.260 ms
